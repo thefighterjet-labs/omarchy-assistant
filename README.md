@@ -40,22 +40,29 @@ Keys, conversations and calendar data are kept in `~/.local/state/omarchy-assist
 - Omarchy with its shell, PipeWire, and a graphics card with room for the model (built on 12 GB)
 - [Ollama](https://ollama.com) with `gemma4:e4b-it-qat` and `nomic-embed-text`
 - Superwhisper (offline speech recognition), ZenNotes (`zn`) and, for agent news, Herdr (`hc`)
-- Python 3.12 with `numpy` and `kokoro-onnx`, plus `yt-dlp` and `cliamp` for music
+- `uv` (for Python), and `yt-dlp` and `cliamp` for music
 - The Claude CLI, only for web research
 
 ## Setting it up
 
-The scripts expect this folder at `~/Projects/omarchy-assistant` and a Python environment at `~/Projects/omarchy-voice/.venv`; change `bin/*` and `bench/setup.sh` if yours are elsewhere.
+The pill and the service expect this folder at `~/Projects/omarchy-assistant`.
 
 ```sh
-mkdir -p models && sh bench/setup.sh                    # voice and backup speech models (downloads)
+git clone https://github.com/thefighterjet-labs/omarchy-assistant ~/Projects/omarchy-assistant
+cd ~/Projects/omarchy-assistant
+bin/setup                                               # Python environment and voice, about 115 MB plus packages
 ollama pull nomic-embed-text
+ollama pull gemma4:e4b-it-qat                           # about 6 GB
 ollama create gemma4-asst -f asst/Modelfile
+mkdir -p ~/.local/state/omarchy-assistant ~/.config/systemd/user ~/.config/omarchy/plugins
 cp -r pill/thefighterjet.assistant-pill ~/.config/omarchy/plugins/
 omarchy bar put thefighterjet.assistant-pill --section right
 cp systemd/omarchy-assistant.service ~/.config/systemd/user/
+systemctl --user daemon-reload
 systemctl --user enable --now omarchy-assistant
 ```
+
+Superwhisper must be in Offline mode: the assistant refuses to send it audio otherwise.
 
 Then bind a key in `~/.config/hypr/bindings.lua`:
 
@@ -69,5 +76,5 @@ Optional: `bin/connect-calendar` and `bin/connect-gmail`. Each explains what it 
 ## Tests
 
 ```sh
-PYTHONPATH=extra ~/Projects/omarchy-voice/.venv/bin/python bench/key_test.py
+bin/python bench/key_test.py
 ```

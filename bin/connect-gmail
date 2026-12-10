@@ -1,7 +1,7 @@
 #!/bin/sh
 # Signs in to Gmail, read only. Needs the "Desktop app" key file from your own Google project in ~/Downloads (client_secret_….json).
 # Opens Google's sign-in page in the browser. No key is ever shown.
-cd "$(dirname "$(readlink -f "$0")")/.." && exec "$HOME/Projects/omarchy-voice/.venv/bin/python" -c "$(cat <<'PY'
+cd "$(dirname "$(readlink -f "$0")")/.." && exec bin/python -c "$(cat <<'PY'
 import base64, glob, hashlib, http.server, json, os, secrets, subprocess, sys, time, urllib.parse
 sys.path.insert(0, ".")
 from asst import gmail as G

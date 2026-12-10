@@ -1,7 +1,7 @@
 #!/bin/sh
 # Connects a Google Calendar, read only. First copy its "Secret address in iCal format" (calendar.google.com on a computer: Settings,
 # the calendar's name, Integrate calendar). The link is taken from the clipboard and never shown.
-cd "$(dirname "$(readlink -f "$0")")/.." && exec "$HOME/Projects/omarchy-voice/.venv/bin/python" - <<'PY'
+cd "$(dirname "$(readlink -f "$0")")/.." && exec bin/python - <<'PY'
 import json, subprocess, sys
 sys.path.insert(0, ".")
 from asst import gcal

@@ -4,7 +4,7 @@ import json, os, re, shutil, subprocess, threading, time
 from asst import mic
 
 LONG = 30      # seconds: a shorter piece of work finishing is no news
-SETTLE = 4     # it may go on by itself, and Herdr needs a moment to note that the user is looking
+SETTLE = 4     # it may go on by itself
 SETTING = os.path.expanduser("~/.local/state/omarchy-assistant/agent-news.json")
 NAMES = {"claude-code": "Claude", "codex": "Codex", "pi": "Pi", "agy": "Antigravity", "antigravity": "Antigravity"}
 NEEDS = {"permission": "needs your permission", "question": "has a question for you", "auth": "needs you to sign in"}
@@ -22,15 +22,6 @@ def switch(on):
     with open(SETTING + ".tmp", "w") as f:
         json.dump({"on": on}, f)
     os.replace(SETTING + ".tmp", SETTING); return is_on() is on
-
-
-def looking():
-    """Is Herdr the window in use?"""
-    try:
-        w = json.loads(subprocess.run(["hyprctl", "-j", "activewindow"], capture_output=True, text=True, timeout=3).stdout or "{}")
-        return "herdr" in str(w.get("class", "")).lower()
-    except (OSError, ValueError, subprocess.SubprocessError):
-        return False
 
 
 def calm():
@@ -91,15 +82,14 @@ class Agents:
         elif before == "working":   # gone in the middle of its work
             t["began"], t["news"] = None, ("stopped", None, at)
 
-    def due(self, now, looking):
-        """[(address, words, title)] that can be told now."""
+    def due(self, now):
+        """[(address, words, title)] that can be told now. Also if the user is at that agent: they want to hear it every time."""
         out = []
         for a, t in self.t.items():
             if not t["news"] or now - t["news"][2] < SETTLE:
                 continue
             (what, kind, _), t["news"] = t["news"], None
-            seen = str((t.get("labels") or {}).get("herdr.seen") or "0")
-            if t.get("parent") or not t.get("app") and not (t.get("status") or {}).get("app") or seen.isdigit() and int(seen) >= (t.get("turn") or 0) and looking():
+            if t.get("parent") or not t.get("app") and not (t.get("status") or {}).get("app"):
                 continue
             app = t.get("app") or t["status"]["app"]; where = t.get("name") or os.path.basename(str(t.get("cwd") or "").rstrip("/"))
             clean = lambda s: " ".join(re.sub(r"[\W_]+", " ", str(s)).split())[:40]
@@ -131,7 +121,7 @@ def watch(say):
             time.sleep(1)
             try:
                 with lock:
-                    news = agents.due(time.time(), looking)
+                    news = agents.due(time.time())
                 tell(news, say)
             except Exception as e:
                 print(f"agent news failed: {type(e).__name__}", flush=True)

@@ -1,7 +1,7 @@
 """Assistant daemon: push-to-talk -> gemma4 e4b hears the audio itself (tools) -> gate -> action -> Kokoro -> pill.
 Open-ended asks go to the background agent (asst/background.py). Superwhisper runs alongside only to show what was heard.
 
-Run:  PYTHONPATH=extra ~/Projects/omarchy-voice/.venv/bin/python -m asst.daemon
+Run:  bin/python -m asst.daemon
 Talk to it with bin/asst-ctl: ptt-down | ptt-up | wav <file> | text <words> | yes | no | quit
 ASST_MUTE=1 synthesises speech but does not play it (for tests).
 """
@@ -186,10 +186,8 @@ class Assistant:
     def __init__(self):
         os.makedirs(RUN, exist_ok=True); os.makedirs(os.path.dirname(LOG), exist_ok=True)
         self.set_state("thinking", "Loading speech models…")
-        import onnx_asr
         from kokoro_onnx import Kokoro
         t = time.perf_counter()
-        self.parakeet = None  # backup STT, loaded only if Superwhisper fails
         self.tts = Kokoro(os.path.join(ROOT, "models/kokoro-v1.0.int8.onnx"), os.path.join(ROOT, "models/voices-v1.0.bin"))
         self._ollama([{"role": "user", "content": "hi"}], tools=False)  # load + keep the model warm
         self.load_ms = round((time.perf_counter() - t) * 1000)
