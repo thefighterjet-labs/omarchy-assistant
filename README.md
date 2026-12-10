@@ -78,3 +78,8 @@ Optional: `bin/connect-calendar` and `bin/connect-gmail`. Each explains what it 
 ```sh
 bin/python bench/key_test.py
 ```
+
+## Licence and contributing
+
+Copyright (c) 2026 thefighterjet. **All rights reserved**; this is not open source. You may read the code, and fork, run and change it to contribute, but not use it elsewhere, republish it or sell it: see [LICENSE](LICENSE).
+Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
