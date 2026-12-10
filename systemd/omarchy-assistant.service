@@ -1,0 +1,27 @@
+[Unit]
+Description=Local voice assistant (hold Super+Z)
+After=graphical-session.target pipewire.service superwhisper.service
+PartOf=graphical-session.target
+# Ollama may still be starting at login: keep trying.
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=%h/Projects/omarchy-assistant/bin/run-daemon.sh
+Environment=PYTHONUNBUFFERED=1
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=10
+
+# No disks: no device nodes, no mount points, and no system bus to ask udisks to mount one.
+PrivateDevices=yes
+InaccessiblePaths=-/mnt -/media -/run/media -/run/dbus/system_bus_socket
+NoNewPrivileges=yes
+# Everything is read-only except the assistant's own data, the notes, and what the Claude CLI and zn keep.
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+ReadWritePaths=%t %h/.local/state/omarchy-assistant %h/.local/state/omarchy %h/Documents/zennotes
+ReadWritePaths=-%h/.claude -%h/.config/ZenNotes -%h/.config/zennotes -%h/.cache
+
+[Install]
+WantedBy=graphical-session.target

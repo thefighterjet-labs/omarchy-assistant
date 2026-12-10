@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "thefighterjet.assistant-pill",
+  "name": "Assistant Pill",
+  "version": "0.1.0",
+  "author": "thefighterjet",
+  "description": "Notch-style status pill for the local voice assistant, with Allow/Deny for actions",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": { "displayName": "Assistant", "description": "Voice assistant status and approvals", "category": "Tools", "allowMultiple": false, "defaultSection": "center" }
+}

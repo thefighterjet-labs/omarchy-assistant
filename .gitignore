@@ -1,0 +1,15 @@
+__pycache__/
+*.log
+models/
+extra/
+bench/audio*/
+bench/my-audio/
+bench/results/
+pill/previews/
+
+# Never keys or personal data
+client_secret*.json
+gmail-keys.json
+calendar-links.json
+*.ics
+.env*

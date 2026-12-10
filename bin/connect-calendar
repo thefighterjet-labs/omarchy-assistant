@@ -1,0 +1,19 @@
+#!/bin/sh
+# Connects a Google Calendar, read only. First copy its "Secret address in iCal format" (calendar.google.com on a computer: Settings,
+# the calendar's name, Integrate calendar). The link is taken from the clipboard and never shown.
+cd "$(dirname "$(readlink -f "$0")")/.." && exec "$HOME/Projects/omarchy-voice/.venv/bin/python" - <<'PY'
+import json, subprocess, sys
+sys.path.insert(0, ".")
+from asst import gcal
+p = subprocess.run(["wl-paste", "--no-newline"], capture_output=True, text=True, errors="replace", timeout=5); link = p.stdout.strip()
+if not gcal.LINK.fullmatch(link):
+    sys.exit("That is the public address, which doesn't work for a private calendar. Copy the one called Secret address." if "/public/basic.ics" in link else
+             "What you copied last isn't a Google Calendar secret address. It starts with https://calendar.google.com/calendar/ical/ and ends with /basic.ics.")
+try:
+    top, events = gcal.parse(gcal.download(link).decode("utf-8", "replace"))
+except (PermissionError, ConnectionError) as e:
+    sys.exit(f"Not connected: {e}.")
+gcal.private_write(gcal.LINKS, json.dumps(list(dict.fromkeys([*gcal.links(), link]))).encode())
+subprocess.run(["wl-copy", "--clear"])
+print(f"Connected, read only: {len(events)} events. Calendars connected: {len(gcal.links())}. The link is off the clipboard.")
+PY
