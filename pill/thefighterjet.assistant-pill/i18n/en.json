@@ -20,5 +20,7 @@
   "read": "Read aloud",
   "stop": "Stop",
   "gmail": "Open in Gmail",
-  "empty": "This email has no text to show."
+  "empty": "This email has no text to show.",
+  "setup": "Set up assistant",
+  "setupTip": "Click to set up the assistant. It asks which model to download (about 6 GB) before it changes anything."
 }

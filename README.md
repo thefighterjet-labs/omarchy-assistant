@@ -46,12 +46,11 @@ Measured on the one machine it is used on (RTX 4070 Ti 12 GB, 16 GB memory, Ryze
 
 ```sh
 omarchy plugin add https://github.com/thefighterjet-labs/omarchy-assistant.git --enable
-cd ~/.config/omarchy/plugins/thefighterjet.assistant-pill
-bin/doctor       # what this machine has and lacks; changes nothing
-bin/install      # asks which model and research agent, then sets everything up; safe to run again
 ```
 
-`omarchy plugin add` downloads the assistant and puts its pill in the bar. `bin/install` makes a Python environment and downloads the voice (about 115 MB) into `~/.local/share/omarchy-assistant`, downloads the model you choose, starts the service and adds the key **Super+Z** (it asks first; `--key` picks another). Then hold Super+Z and talk. Update with `omarchy plugin update thefighterjet.assistant-pill`, then `systemctl --user restart omarchy-assistant`.
+That puts the pill in the bar. It says **Set up assistant**: click it, and `bin/install` opens in a terminal. It asks which model and research agent you want, then makes a Python environment and downloads the voice (about 115 MB) into `~/.local/share/omarchy-assistant`, downloads the model, starts the service and adds the key **Super+Z**. Then hold Super+Z and talk.
+
+The same, from a terminal: `~/.config/omarchy/plugins/thefighterjet.assistant-pill/bin/install` (`--help` lists its options), and `bin/doctor` in that folder says what this machine has and lacks, changing nothing. Update with `omarchy plugin update thefighterjet.assistant-pill`, then `systemctl --user restart omarchy-assistant`.
 
 Optional, read only: `bin/connect-calendar` (Google Calendar) and `bin/connect-gmail` (Gmail, with your own Google project). Each explains its steps at the top of the file.
 

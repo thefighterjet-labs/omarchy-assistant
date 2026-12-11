@@ -17,7 +17,25 @@ BarWidget {
   readonly property string home: Quickshell.env("HOME") || ""
   readonly property string runDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/omarchy-assistant"
   // The assistant's own folder: this file is in pill/thefighterjet.assistant-pill of it, wherever it was installed.
-  readonly property string ctl: decodeURIComponent(Qt.resolvedUrl("../../bin/asst-ctl").toString().replace(/^file:\/\//, ""))
+  function own(p) { return decodeURIComponent(Qt.resolvedUrl("../../" + p).toString().replace(/^file:\/\//, "")) }
+  readonly property string ctl: own("bin/asst-ctl")
+
+  // Right after `omarchy plugin add` only the pill is here. A click runs bin/install in a terminal: it asks first,
+  // since it downloads the model and adds a service and a key. Nothing is set up without that click.
+  property bool setUp: true
+  readonly property string unit: home + "/.config/systemd/user/omarchy-assistant.service"
+  Process {
+    id: checkSetUp
+    command: ["test", "-f", root.unit]
+    running: true
+    onExited: function(code) { root.setUp = code === 0 }
+  }
+  Timer { interval: 3000; repeat: true; running: !root.setUp; onTriggered: checkSetUp.running = true }
+  Process { id: setup }
+  function runSetup() {
+    setup.command = ["omarchy-launch-floating-terminal-with-presentation", "'" + own("bin/install").replace(/'/g, "'\\''") + "'"]
+    setup.running = true
+  }
 
   property string phase: "idle"      // not "state": every Item already has one
   property string detail: ""
@@ -113,7 +131,7 @@ BarWidget {
     typing = false
   }
 
-  readonly property string label: boxOpen && phase === "idle" ? strings.tn("mails", mailBox.mails.length).arg(Commons.I18n.formatNumber(mailBox.mails.length)) : strings.t(phase)
+  readonly property string label: !setUp ? strings.t("setup") : boxOpen && phase === "idle" ? strings.tn("mails", mailBox.mails.length).arg(Commons.I18n.formatNumber(mailBox.mails.length)) : strings.t(phase)
 
   function clip(s, n) { s = String(s || ""); return s.length > n ? s.slice(0, n - 1) + "…" : s }
 
@@ -212,8 +230,8 @@ BarWidget {
     labelVisible: false
     text: root.phase   // keeps the button visible; the row below is what is drawn
     fixedWidth: vertical ? -1 : content.implicitWidth + Style.space(22)
-    tooltipText: drop.visible || typeDrop.visible || mailDrop.visible ? "" : strings.t("tooltip")   // it would cover the neck
-    onPressed: function(mouseButton) { root.toggleTyping() }
+    tooltipText: drop.visible || typeDrop.visible || mailDrop.visible ? "" : strings.t(root.setUp ? "tooltip" : "setupTip")   // it would cover the neck
+    onPressed: function(mouseButton) { if (root.setUp) root.toggleTyping(); else root.runSetup() }
     Behavior on fixedWidth { NumberAnimation { duration: Style.duration(180); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut } }
   }
 
