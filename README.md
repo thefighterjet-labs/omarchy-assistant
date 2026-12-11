@@ -27,19 +27,25 @@ The hope is a common plugin: install Omarchy, add this, and you have a local AI 
 - Tells you when a coding agent in Herdr finishes or needs you
 - Remembers conversations: "which songs did I ask for today?", "what did we talk about?"
 
-| Asked about new mail | The emails under the pill | One email |
-|---|---|---|
-| ![A spoken answer listing new emails](media/answer.jpg) | ![The email box under the pill](media/email-list.jpg) | ![One email opened, with Read aloud and Open in Gmail](media/email-open.jpg) |
+Asked about new mail, it answers aloud and shows the answer under the pill:
+
+![A spoken answer listing new emails](media/answer.jpg)
+
+"Show me my emails" opens them in a box under the pill; click one to read it:
+
+![The email box under the pill](media/email-list.jpg)
+
+![One email opened, with Read aloud and Open in Gmail](media/email-open.jpg)
 
 ## How it stays safe
 
 - The model never acts by itself: the code decides what each action needs. Looking things up and quick things such as volume run at once; everything else waits for **Allow** on the pill.
 - Approvals are accepted only from the bar's own process, with a one-use token. A spoken yes doesn't count.
-
-  ![Adding a to-do waits for Allow or Deny on the pill](media/approval.jpg)
 - Text from emails, web pages, files and window titles is only read by a model pass that has no tools.
 - It listens only while the key is held, and only through headphones or a headset.
 - It runs as a sandboxed systemd user service.
+
+![Adding a to-do waits for Allow or Deny on the pill](media/approval.jpg)
 
 Keys, conversations and calendar data are kept in `~/.local/state/omarchy-assistant`, never in this folder.
 
