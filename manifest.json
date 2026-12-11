@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "thefighterjet.assistant-pill",
   "name": "Assistant Pill",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "thefighterjet",
   "description": "A local voice assistant for Omarchy: hold Super+Z and talk. This adds its pill to the bar; run bin/install in this folder for the rest.",
   "kinds": [
