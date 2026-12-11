@@ -3,6 +3,10 @@
 A personal voice assistant for [Omarchy](https://omarchy.org) (Hyprland). Hold **Super+Z** and talk, or click the pill in the bar and type.
 It thinks on your own computer; Claude is used only for web research, and only while your plan has room.
 
+![The assistant reading made-up emails, asking before it adds a to-do, then listing the to-dos](media/demo.gif)
+
+**[Watch the demo with sound](https://github.com/thefighterjet-labs/omarchy-assistant/releases/download/v0.2.0/omarchy-assistant-demo.mp4)** (1 min 49 s). Everything in it is made up: recorded with `bin/demo`.
+
 Made for the Omarchy community. It is young: it is used every day on one machine, and other setups are untested. Please report what happens on yours.
 
 ## Built on Omarchy
@@ -23,10 +27,16 @@ The hope is a common plugin: install Omarchy, add this, and you have a local AI 
 - Tells you when a coding agent in Herdr finishes or needs you
 - Remembers conversations: "which songs did I ask for today?", "what did we talk about?"
 
+| Asked about new mail | The emails under the pill | One email |
+|---|---|---|
+| ![A spoken answer listing new emails](media/answer.jpg) | ![The email box under the pill](media/email-list.jpg) | ![One email opened, with Read aloud and Open in Gmail](media/email-open.jpg) |
+
 ## How it stays safe
 
 - The model never acts by itself: the code decides what each action needs. Looking things up and quick things such as volume run at once; everything else waits for **Allow** on the pill.
 - Approvals are accepted only from the bar's own process, with a one-use token. A spoken yes doesn't count.
+
+  ![Adding a to-do waits for Allow or Deny on the pill](media/approval.jpg)
 - Text from emails, web pages, files and window titles is only read by a model pass that has no tools.
 - It listens only while the key is held, and only through headphones or a headset.
 - It runs as a sandboxed systemd user service.
