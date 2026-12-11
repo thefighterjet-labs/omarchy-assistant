@@ -103,5 +103,5 @@ bin/python bench/key_test.py
 
 ## Licence and contributing
 
-Free for personal and other noncommercial use: [PolyForm Noncommercial License 1.0.0](LICENSE). Selling it or using it in a business needs written permission. Copyright (c) 2026 thefighterjet.
+Free for personal and other noncommercial use: [PolyForm Strict License 1.0.0, with an additional permission](LICENSE). You may change it on your own computer and offer changes as pull requests, but not share copies or changed copies elsewhere, sell it or use it in a business without written permission. Copyright (c) 2026 thefighterjet.
 Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
