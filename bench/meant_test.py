@@ -12,4 +12,4 @@ CASES = [(0, "Open my resume", "open_file"), (0, "Show me the electricity bill",
 for news, q, want in CASES:
     watcher.LAST.clear(); watcher.LAST.update({"address": "t1", "t": time.time()} if news else {}); polite.wait(); c = d.meant({"text": q}, th, "?"); f = (c or {}).get("function", {})
     got = "sound_output" if "sound_output" in f.get("arguments", "") else f.get("name"); ok += got == want; print("PASS" if got == want else "FAIL", q, f)
-print(f"{ok}/{len(CASES)}")
+print(f"{ok}/{len(CASES)}"); sys.exit(ok != len(CASES))

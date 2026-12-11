@@ -1,5 +1,6 @@
 """Date sums for reminders.   python bench/reminder_test.py"""
 import datetime as dt, os, sys, tempfile, time
+os.environ["TZ"] = "Asia/Kolkata"; time.tzset()   # the times below are written in India's time; a test server runs on UTC
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(HERE))
 from asst import reminders as R  # noqa: E402
 R.PATH = os.path.join(tempfile.mkdtemp(), "r.json"); NOW = dt.datetime(2026, 12, 10, 16, 20); ok = n = 0  # a Thursday
@@ -33,4 +34,4 @@ from asst import clock as K  # noqa: E402
 for a, want in [({"start": "11:50 pm", "end": "1:20 am"}, "1 hour and 30 minutes, from 11:50 pm to 1:20 am."), ({"end": "2027-04-01"}, "112 days, until Thursday 1 April 2027."), ({"add_days": 21}, "Thursday 31 December 2026."),
                 ({"add_minutes": 35}, "4:55 pm."), ({"end": "5:30"}, "1 hour and 10 minutes, from 4:20 pm to 5:30 pm."), ({"timezone": "Asia/Tokyo"}, "It's 7:50 pm on Thursday in Tokyo."), ({"start": "2:15", "add_minutes": 90}, "3:45."), ({}, "It's 4:20 pm on Thursday 10 December."), ({"start": "9 am", "end": "5 pm"}, "8 hours, from 9:00 am to 5:00 pm.")]:
     check(str(a), K.work_out(a, NOW), want)
-print(f"{ok}/{n}")
+print(f"{ok}/{n}"); sys.exit(ok != n)
