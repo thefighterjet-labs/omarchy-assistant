@@ -1,0 +1,26 @@
+name: tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  no-model:
+    # The tests that need no model, sound or Omarchy. Model tests run on the author's machine before each release.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy==2.5.5
+      - run: sudo apt-get install -y fd-find && sudo ln -sf "$(command -v fdfind)" /usr/local/bin/fd
+      - run: python -m py_compile asst/*.py bin/doctor bin/install bin/uninstall bin/asst-ctl
+      - name: tests
+        env:
+          ASST_CI: "1"
+        run: |
+          for t in controls_test watcher_test gcal_test gmail_test keep_test key_test mailtext_test mic_test reminder_test; do
+            echo "== $t"; timeout 300 python "bench/$t.py" || exit 1
+          done

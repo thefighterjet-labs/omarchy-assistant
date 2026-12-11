@@ -3,7 +3,7 @@
 A personal voice assistant for [Omarchy](https://omarchy.org) (Hyprland). Hold **Super+Z** and talk, or click the pill in the bar and type.
 It thinks on your own computer; Claude is used only for web research, and only while your plan has room.
 
-This is a personal project, built for one machine. It works there, but expect to change paths and settings.
+Made for the Omarchy community. It is young: it is used every day on one machine, and other setups are untested. Please report what happens on yours.
 
 ## What it can do
 
@@ -25,53 +25,75 @@ This is a personal project, built for one machine. It works there, but expect to
 
 Keys, conversations and calendar data are kept in `~/.local/state/omarchy-assistant`, never in this folder.
 
-## Parts
-
-| Folder | What |
-|---|---|
-| `asst/` | The assistant: `daemon.py` (main loop), `tools.py` (actions), `gate.py` (approvals), `memory.py`, `watcher.py` (agent news), and one file per subject |
-| `pill/` | The bar widget (Quickshell, QML) |
-| `bin/` | Start script, command line control, sign-in for Gmail and Calendar |
-| `systemd/` | The user service |
-| `bench/` | Tests. `*_test.py` need no model; `*_bench.py` and `*_answers.py` ask the real one, with made-up data |
-
 ## What it needs
 
-- Omarchy with its shell, PipeWire, and a graphics card with room for the model (built on 12 GB)
-- [Ollama](https://ollama.com) with `gemma4:e4b-it-qat` and `nomic-embed-text`
-- Superwhisper (offline speech recognition), ZenNotes (`zn`) and, for agent news, Herdr (`hc`)
-- `uv` (for Python), and `yt-dlp` and `cliamp` for music
-- The Claude CLI, only for web research
+Measured on the one machine it is used on (RTX 4070 Ti 12 GB, 16 GB memory, Ryzen 7 5700X):
 
-## Setting it up
+| Part | Graphics memory | Memory | Disk |
+|---|---|---|---|
+| Main model, Gemma 4 E4B (hears and answers) | 4.5 GB | | 6.1 GB |
+| History search, nomic-embed-text | 0.6 GB | | 0.3 GB |
+| Superwhisper, speech to text (its larger model) | 3.5 GB | 0.7 GB | 2.2 GB |
+| The assistant, its voice and Python | | 0.4 GB | 0.3 GB |
+| **Together** | **about 8.6 GB** | **about 1.1 GB** | **about 9 GB** |
 
-The pill and the service expect this folder at `~/Projects/omarchy-assistant`.
+- **Recommended:** Omarchy, an NVIDIA card with 12 GB, 16 GB of memory, 12 GB free disk, headphones with a microphone.
+- **Probably works, untested:** an 8 GB card with the smaller Gemma 4 E2B and a smaller Superwhisper model.
+- **Unknown:** AMD or Intel graphics, or no graphics card. It may work, slowly. Reports are welcome.
+- **Software:** [Ollama](https://ollama.com) (`ollama-cuda` for NVIDIA), [Superwhisper](https://superwhisper.com) in Offline mode, `uv`, `curl`. Optional: ZenNotes (`zn`) for to-dos and notes, Herdr (`hc`) for news about coding agents, `cliamp` and `yt-dlp` for songs, the Claude or Codex command line for web research.
+
+## Install
 
 ```sh
 git clone https://github.com/thefighterjet-labs/omarchy-assistant ~/Projects/omarchy-assistant
 cd ~/Projects/omarchy-assistant
-bin/setup                                               # Python environment and voice, about 115 MB plus packages
-ollama pull nomic-embed-text
-ollama pull gemma4:e4b-it-qat                           # about 6 GB
-ollama create gemma4-asst -f asst/Modelfile
-mkdir -p ~/.local/state/omarchy-assistant ~/.config/systemd/user ~/.config/omarchy/plugins
-cp -r pill/thefighterjet.assistant-pill ~/.config/omarchy/plugins/
-omarchy bar put thefighterjet.assistant-pill --section right
-cp systemd/omarchy-assistant.service ~/.config/systemd/user/
-systemctl --user daemon-reload
-systemctl --user enable --now omarchy-assistant
+bin/doctor       # what this machine has and lacks; changes nothing
+bin/install      # asks which model and research agent, then sets everything up; safe to run again
 ```
 
-Superwhisper must be in Offline mode: the assistant refuses to send it audio otherwise.
+`bin/install` makes a Python environment in the folder, downloads the voice (about 115 MB) and the model you choose, puts the pill in the bar, starts the service and adds the key **Super+Z** (it asks first; `--key` picks another). Then hold Super+Z and talk.
 
-Then bind a key in `~/.config/hypr/bindings.lua`:
+Optional, read only: `bin/connect-calendar` (Google Calendar) and `bin/connect-gmail` (Gmail, with your own Google project). Each explains its steps at the top of the file.
 
-```lua
-o.bind_hold("SUPER + Z", "Assistant: listen", os.getenv("HOME") .. "/Projects/omarchy-assistant/bin/asst-ctl ptt-down",
-  "Assistant: send", os.getenv("HOME") .. "/Projects/omarchy-assistant/bin/asst-ctl ptt-up")
-```
+**Remove it:** `bin/uninstall` takes away the service, the pill and the key. Your conversations, connections, settings and the models stay unless you add `--data` or `--models`.
 
-Optional: `bin/connect-calendar` and `bin/connect-gmail`. Each explains what it needs at the top of the file.
+## Settings
+
+`~/.config/omarchy-assistant/settings.json`, read when the assistant starts (`systemctl --user restart omarchy-assistant`). Anything left out keeps its default. A settings panel is planned.
+
+| Setting | Default | |
+|---|---|---|
+| `model` | set by `bin/install` | The Ollama model that hears and answers. It must support audio and tools: `bin/doctor` checks |
+| `embed_model` | `nomic-embed-text` | Searches the conversation history |
+| `voice` | `am_michael` | A [Kokoro voice](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) |
+| `research` | `claude` | Who does web research: `claude` (web tools only, while your plan has room), `codex` (read only, untested), `local` or `off` |
+
+Saying "stop telling me about my agents" turns agent news off.
+
+## Privacy
+
+- Your voice goes to Superwhisper, in Offline mode only, and to the local model. It never leaves the computer; the assistant refuses to work if Superwhisper is set to a cloud mode.
+- Conversations are kept in `~/.local/state/omarchy-assistant` and in a daily ZenNotes note. Email text is never stored.
+- Web research is the only thing that goes out: the question goes to Claude or Codex if you chose one. Turn it off with `"research": "off"`.
+- Calendar and Gmail are read only, with your own keys, kept in `~/.local/state/omarchy-assistant` and never shown.
+
+## Tested and untested
+
+| | |
+|---|---|
+| Tested daily | Omarchy with Hyprland 0.57, RTX 4070 Ti 12 GB, Gemma 4 E4B, Sony WH-1000XM5 headset (a Jabra Evolve 20 once), English |
+| Tested by GitHub on every change | The tests in `bench/*_test.py`: keys, approvals, email layout, reminders, calendar, agent news, headset music |
+| Untested | Other graphics cards, Gemma 4 E2B or other models, Codex research, other languages |
+
+## Parts
+
+| Folder | What |
+|---|---|
+| `asst/` | The assistant: `daemon.py` (main loop), `tools.py` (actions), `gate.py` (approvals), `memory.py`, `watcher.py` (agent news), `settings.py`, and one file per subject |
+| `pill/` | The bar widget (Quickshell, QML) |
+| `bin/` | `install`, `uninstall`, `doctor`, `setup`, the start script, command line control, sign-in for Gmail and Calendar |
+| `systemd/` | The user service |
+| `bench/` | Tests. `*_test.py` need no model; `*_bench.py` and `*_answers.py` ask the real one, with made-up data |
 
 ## Tests
 
@@ -81,5 +103,5 @@ bin/python bench/key_test.py
 
 ## Licence and contributing
 
-Copyright (c) 2026 thefighterjet. **All rights reserved**; this is not open source. You may read the code, and fork, run and change it to contribute, but not use it elsewhere, republish it or sell it: see [LICENSE](LICENSE).
+Free for personal and other noncommercial use: [PolyForm Noncommercial License 1.0.0](LICENSE). Selling it or using it in a business needs written permission. Copyright (c) 2026 thefighterjet.
 Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).

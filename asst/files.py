@@ -40,7 +40,7 @@ _words = lambda s: [w for w in re.findall(r"[^\W_]+", str(s or "").lower())]
 
 def score(path, words):
     """How many of the words are in the file's name (or, for less, in its folders)."""
-    name = os.path.basename(path).lower(); folder = os.path.dirname(path)[len(HOME):].lower(); flat = re.sub(r"[\W_]+", "", name)
+    name = os.path.basename(path).lower(); folder = os.path.dirname(path).removeprefix(HOME).lower(); flat = re.sub(r"[\W_]+", "", name)
     return sum(1 if w in name or w in flat else 0.5 if w in folder else 0 for w in words) / len(words)
 
 

@@ -11,11 +11,12 @@ Nothing leaves the machine. Recalled text may contain web text from background j
 import datetime, json, os, re, threading, time, urllib.request
 from collections import deque
 import numpy as np
+from asst import settings
 from asst.notes import ZEN
 
 STATE = os.environ.get("ASST_MEMORY_DIR") or os.path.expanduser("~/.local/state/omarchy-assistant/memory")
 ROWS, VECS = os.path.join(STATE, "rows.jsonl"), os.path.join(STATE, "vecs.npy")
-EMBED_MODEL = "nomic-embed-text"
+EMBED_MODEL = settings.get("embed_model")
 RECENT_TURNS, RECENT_MIN = 6, 20
 GAP_MIN = 30
 FACTS_TITLE, SUBPATH = "Assistant memory", "Assistant"

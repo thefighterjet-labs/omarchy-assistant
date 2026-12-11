@@ -1,5 +1,5 @@
 """News about coding agents: made-up events, then Herdr's real ones from a pretend agent. No sound, no notification.   python bench/watcher_test.py"""
-import os, subprocess, sys, tempfile, time
+import os, shutil, subprocess, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from asst import watcher as W  # noqa: E402
 ok = bad = 0; T = 1_000_000.0
@@ -57,6 +57,8 @@ def mine(self, d):  # it was started from here, so it counts as a helper; and th
         self.t[a]["parent"] = None if self.t[a].get("name") == "pretend-agent" else "x"
 
 
+if not shutil.which("hc"):   # no Herdr here, as on a test server
+    print("skipped: Herdr's real events"); print(f"{ok}/{ok + bad}"); sys.exit(bool(bad))
 W.Agents.feed = mine; W.tell = lambda news, say: said.extend(w for _, w, _ in news); import threading  # noqa: E401, E402
 threading.Thread(target=W.watch, args=(None,), daemon=True).start(); time.sleep(1.5)
 subprocess.run([os.path.expanduser("~/.local/bin/hc"), "run", "--bg", "--no-notify", "--rm", "--name", "pretend-agent", "--", "sh", sh], stdout=subprocess.DEVNULL); time.sleep(14)

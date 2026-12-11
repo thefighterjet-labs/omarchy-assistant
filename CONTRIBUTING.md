@@ -2,7 +2,9 @@
 
 Help is welcome: bug reports, ideas and pull requests.
 
-This project is **not open source**. You may read it, fork it on GitHub, and run and change it to prepare a contribution, but not use it in other projects, republish it or sell it. By sending a contribution you agree to section 3 of the [LICENSE](LICENSE): you keep your copyright, and the project may use your work.
+The assistant is free for personal and other noncommercial use under the [PolyForm Noncommercial License 1.0.0](LICENSE). Selling it or using it in a business needs written permission.
+
+By sending a contribution you agree that you keep the copyright in it, that you have the right to offer it, and that you give the copyright holder a perpetual, worldwide, non-exclusive, royalty-free and irrevocable licence to use, change, publish, distribute, sublicense and sell it as part of this project, under these or any other terms.
 
 ## Before you start
 

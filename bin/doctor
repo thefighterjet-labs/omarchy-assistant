@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Checks this machine for the assistant and says how to fix what is missing. Changes nothing.   bin/doctor [--json]
+Needs only the system's Python, so it also works before bin/setup."""
+import hashlib, json, os, re, shutil, subprocess, sys, urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__))); sys.path.insert(0, ROOT)
+from asst import mic, settings  # noqa: E402  (both use only the standard library)
+VOICE = {"kokoro-v1.0.int8.onnx": "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb",
+         "voices-v1.0.bin": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d"}
+rows = []   # (level, what, detail, fix): ok, warn (works, but less), fail (won't work)
+
+
+def note(level, what, detail="", fix=""):
+    rows.append({"level": level, "what": what, "detail": detail, "fix": fix})
+
+
+def run(*cmd, timeout=10):
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout); return p.returncode, p.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return 127, ""
+
+
+def ollama(path, body=None):
+    req = urllib.request.Request("http://127.0.0.1:11434" + path, json.dumps(body).encode() if body else None, {"Content-Type": "application/json"})
+    return json.load(urllib.request.urlopen(req, timeout=10))
+
+
+def gb(n):
+    return f"{n / 1024 ** 3:.1f} GB"
+
+
+cfg = settings.load()
+
+# ---- the desktop
+note("ok" if shutil.which("omarchy") and os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") else "fail", "Omarchy with Hyprland",
+     "found" if shutil.which("omarchy") else "not found", "The assistant is made for Omarchy only.")
+where = os.path.expanduser("~/Projects/omarchy-assistant")
+note("ok" if os.path.realpath(where) == ROOT else "fail", "Project folder", ROOT, f"Move or clone it to {where}: the pill and the service look for it there.")
+
+# ---- Python and voice
+code, _ = run(os.path.join(ROOT, "bin/python"), "-c", "import numpy, kokoro_onnx")
+note("ok" if code == 0 else "fail", "Python environment", "numpy and kokoro-onnx" if code == 0 else "missing", "Run bin/setup")
+for f, want in VOICE.items():
+    p = os.path.join(ROOT, "models", f)
+    good = os.path.exists(p) and hashlib.sha256(open(p, "rb").read()).hexdigest() == want
+    note("ok" if good else "fail", f"Voice file {f}", "checked" if good else "missing or damaged", "Run bin/setup")
+
+# ---- models
+try:
+    have = {m["name"].removesuffix(":latest") for m in ollama("/api/tags")["models"]}
+    for key, need in (("model", {"audio", "tools"}), ("embed_model", {"embedding"})):
+        name = cfg[key].removesuffix(":latest")
+        if name not in have:
+            note("fail", f"Model {name}", "not downloaded", "Run bin/install, or ollama pull " + name)
+            continue
+        caps = set(ollama("/api/show", {"model": name}).get("capabilities") or [])
+        note("ok" if need <= caps else "fail", f"Model {name}", ", ".join(sorted(caps)), f"It must support {' and '.join(sorted(need - caps))}: choose another model.")
+except Exception as e:
+    note("fail", "Ollama", f"not reachable ({type(e).__name__})", "Install Ollama and start it: sudo systemctl enable --now ollama")
+
+# ---- hardware
+code, out = run("nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader,nounits")
+if code == 0 and out:
+    name, total = out.splitlines()[0].rsplit(",", 1); total = int(total) / 1024
+    note("ok" if total >= 11.5 else "warn", "Graphics card", f"{name.strip()}, {total:.0f} GB",
+         "Below 12 GB: choose a smaller model and Superwhisper model, and expect slower answers. Tested only on 12 GB.")
+else:
+    note("warn", "Graphics card", "no NVIDIA card found", "Untested: answers may take many seconds on other cards or the processor alone.")
+mem = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+note("ok" if mem >= 15 * 1024 ** 3 else "warn", "Memory", gb(mem), "Below 16 GB other apps may get slow while it answers.")
+free = shutil.disk_usage(os.path.expanduser("~")).free
+note("ok" if free >= 12 * 1024 ** 3 else "warn", "Free disk", gb(free), "The models need about 10 GB.")
+
+# ---- hearing
+code, out = run("superwhisper", "models", "show")
+try:
+    offline = json.loads(out).get("processing") == "offline"
+except ValueError:
+    offline = None
+note("ok" if offline else "fail", "Superwhisper (speech to text)", "offline mode" if offline else "missing or not in Offline mode" if offline is None else "not in Offline mode",
+     "Install Superwhisper and set Processing to Offline: the assistant never sends audio to a cloud.")
+try:
+    m = mic.pick(); note("ok" if m else "warn", "Headset microphone", ("Bluetooth headset" if m.startswith("bluez") else "found") if m else "none connected now", "Connect headphones with a microphone. It never listens through a camera or desk microphone.")
+except Exception:
+    note("fail", "Sound (PipeWire)", "pactl failed", "Omarchy's sound must be working.")
+
+# ---- desktop parts
+code, out = run("omarchy", "plugin", "list", "--json")
+try:
+    pill = next((p for p in json.loads(out) if p.get("id") == "thefighterjet.assistant-pill"), None)
+except ValueError:
+    pill = None
+note("ok" if pill and str(pill.get("state", "enabled")) == "enabled" else "fail", "Pill in the bar", "enabled" if pill else "not installed", "Run bin/install")
+code, out = run("systemctl", "--user", "is-active", "omarchy-assistant")
+note("ok" if out == "active" else "fail", "Assistant service", out or "not installed", "Run bin/install, or: journalctl --user -u omarchy-assistant")
+bound = any("asst-ctl ptt-down" in open(os.path.join(d, f), errors="ignore").read() for d in [os.path.expanduser("~/.config/hypr")] if os.path.isdir(d) for f in os.listdir(d) if f.endswith((".lua", ".conf")))
+note("ok" if bound else "fail", "Voice key", "bound" if bound else "not bound", "Run bin/install, which adds Super+Z (hold to talk)")
+
+# ---- optional parts
+for cmd, what in (("zn", "To-dos and notes (ZenNotes)"), ("hc", "News about coding agents (Herdr)"), ("cliamp", "Playing songs"), ("yt-dlp", "Finding songs")):
+    note("ok" if shutil.which(cmd) else "warn", what, "found" if shutil.which(cmd) else "not installed", f"Optional: install {cmd} to use this.")
+agent = cfg["research"]
+if agent in ("claude", "codex"):
+    note("ok" if shutil.which(agent) else "warn", f"Web research ({agent})", "found" if shutil.which(agent) else "not installed",
+         f"Install and sign in to {agent}, or choose local or off as research in the settings. Without it, research uses the local model." + (" Codex support is untested." if agent == "codex" else ""))
+else:
+    note("ok", "Web research", agent)
+state = os.path.expanduser("~/.local/state/omarchy-assistant")
+for f, what, how in (("calendar-links.json", "Google Calendar", "bin/connect-calendar"), ("gmail-keys.json", "Gmail", "bin/connect-gmail")):
+    note("ok" if os.path.exists(os.path.join(state, f)) else "warn", what, "connected" if os.path.exists(os.path.join(state, f)) else "not connected", f"Optional, read only: {how}")
+
+if "--json" in sys.argv:
+    print(json.dumps(rows, indent=1))
+else:
+    mark = {"ok": "✓", "warn": "!", "fail": "✗"}
+    for r in rows:
+        print(f"{mark[r['level']]} {r['what']}: {r['detail']}" + (f"\n    {r['fix']}" if r["level"] != "ok" and r["fix"] else ""))
+    bad = sum(r["level"] == "fail" for r in rows)
+    print(f"\n{'Ready.' if not bad else f'{bad} thing(s) to fix before it works.'} {sum(r['level'] == 'warn' for r in rows)} warning(s).")
+sys.exit(1 if any(r["level"] == "fail" for r in rows) else 0)

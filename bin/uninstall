@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""Removes what bin/install added: the service, the pill and the voice key. Your conversations, connections and settings stay, and so do
+the models, unless you ask for them to go.   bin/uninstall [--models] [--data] [--yes] [--dry-run]"""
+import argparse, json, os, shutil, subprocess, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__))); HOME = os.path.expanduser("~"); sys.path.insert(0, ROOT)
+from asst import settings  # noqa: E402
+PILL = "thefighterjet.assistant-pill"; BEGIN, END = "-- omarchy-assistant: added by bin/install", "-- end of omarchy-assistant"
+a = argparse.ArgumentParser(); a.add_argument("--models", action="store_true", help="also remove the models it downloaded")
+a.add_argument("--data", action="store_true", help="also remove conversations, connections and settings"); a.add_argument("--yes", action="store_true"); a.add_argument("--dry-run", action="store_true"); o = a.parse_args()
+
+
+def do(*cmd):
+    print("   $ " + " ".join(cmd), flush=True)
+    if not o.dry_run:
+        subprocess.run(cmd)
+
+
+def gone(path):
+    if os.path.lexists(path):
+        print(f"   remove {path}")
+        if not o.dry_run:
+            shutil.rmtree(path) if os.path.isdir(path) and not os.path.islink(path) else os.remove(path)
+
+
+if not o.yes and not o.dry_run and input("Remove the assistant's service, pill and voice key? [y/N] ").strip().lower() != "y":
+    sys.exit("Nothing changed.")
+print("== The service"); do("systemctl", "--user", "disable", "--now", "omarchy-assistant"); gone(os.path.join(HOME, ".config/systemd/user/omarchy-assistant.service")); do("systemctl", "--user", "daemon-reload")
+print("== The pill"); do("omarchy", "plugin", "disable", PILL); gone(os.path.join(HOME, ".config/omarchy/plugins", PILL))
+print("== The voice key")
+binds = os.path.join(HOME, ".config/hypr/bindings.lua"); text = open(binds).read() if os.path.exists(binds) else ""
+if BEGIN in text and END in text:
+    i, j = text.index(BEGIN), text.index(END) + len(END)
+    print(f"   remove from {binds}:\n{text[i:j]}")
+    if not o.dry_run:
+        open(binds, "w").write(text[:i].rstrip("\n") + "\n" + text[j:].lstrip("\n"))
+elif "asst-ctl" in text:
+    print(f"   The key wasn't added by bin/install: remove the lines with asst-ctl from {binds} yourself.")
+if o.models:
+    print("== The models"); cfg = settings.load()
+    for m in (cfg["model"], cfg["embed_model"]):
+        do("ollama", "rm", m)
+    print("   The base model the assistant model was made from stays: remove it with ollama rm if no other program uses it.")
+if o.data:
+    print("== Your data"); gone(os.path.join(HOME, ".local/state/omarchy-assistant")); gone(os.path.dirname(settings.PATH))
+print("\nDone. This folder stays: delete it yourself if you want." + ("" if o.data else " Your conversations, connections and settings are kept (--data removes them)."))

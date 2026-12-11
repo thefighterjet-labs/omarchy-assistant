@@ -5,7 +5,7 @@ Run:  bin/python -m asst.daemon
 Talk to it with bin/asst-ctl: ptt-down | ptt-up | wav <file> | text <words> | yes | no | quit
 ASST_MUTE=1 synthesises speech but does not play it (for tests).
 """
-import base64, copy, json, os, queue, re, socket, subprocess, sys, threading, time, urllib.request
+import base64, shutil, copy, json, os, queue, re, socket, subprocess, sys, threading, time, urllib.request
 from collections import Counter
 import numpy as np
 
@@ -14,6 +14,7 @@ sys.path.insert(0, ROOT)
 from asst import gmail, background, controls, files, mic, music, notes, pc, reminders, watcher  # noqa: E402
 from asst.gate import Gate
 from asst.research import Research, verify  # noqa: E402
+from asst import settings  # noqa: E402
 from asst.keep import KEEP  # noqa: E402
 from asst.memory import FORGOT, KINDS, SMALL, added, listed, pieces, discreet, Memory  # noqa: E402
 from asst.tools import SCHEMAS, TIER, ACT, QUICK, PREPARE, describe, execute  # noqa: E402
@@ -22,7 +23,8 @@ RUN = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "omarchy-assistant
 SOCK = os.path.join(RUN, "sock")
 STATE = os.path.join(RUN, "state.json")
 LOG = os.path.expanduser("~/.local/state/omarchy-assistant/turns.jsonl")
-MODEL = os.environ.get("ASST_MODEL", "gemma4-asst")  # gemma4:e4b-it-qat with an 8192-token window: ollama create gemma4-asst -f asst/Modelfile
+MODEL = os.environ.get("ASST_MODEL") or settings.get("model")  # gemma4:e4b-it-qat with an 8192-token window: ollama create gemma4-asst -f asst/Modelfile
+VOICE = settings.get("voice")
 MUTE = os.environ.get("ASST_MUTE") == "1"
 TEST = os.environ.get("ASST_TEST") == "1"  # acceptance runs: no background jobs, no memory read or written
 CONFIRM_TIMEOUT_S = 30
@@ -690,17 +692,21 @@ class Assistant:
         day = time.strftime("%Y-%m-%d")
         if not os.path.exists(JOBS_LOG):
             return 0
-        return sum(1 for l in open(JOBS_LOG) if l.strip() and (r := json.loads(l)).get("day") == day and r.get("engine") == "claude")
+        return sum(1 for l in open(JOBS_LOG) if l.strip() and (r := json.loads(l)).get("day") == day and r.get("engine") in background.AGENTS)
 
     def pick_engine(self, want):
         """Claude only while the plan has room; the user's coding work comes first. Decided here, not by the model."""
-        if want == "local":
-            return "local", "you asked for local"
+        agent = settings.get("research")
+        if want == "local" or agent == "local":
+            return "local", "you asked for local" if want == "local" else "local research is chosen in settings"
+        name = background.AGENTS[agent]
+        if not shutil.which(agent):
+            return "local", f"{name} isn't installed"
         if self.claude_jobs_today() >= background.DAILY_CAP:
-            return "local", f"today's {background.DAILY_CAP} Claude jobs are used"
-        ok, why = background.claude_room()
-        if ok or (want == "claude" and "couldn't" not in why and "no Claude" not in why):
-            return "claude", why
+            return "local", f"today's {background.DAILY_CAP} {name} jobs are used"
+        ok, why = background.room(name)
+        if ok or (want == "claude" and "couldn't" not in why and "no " + name not in why):
+            return agent, why
         return "local", why
 
     def known_answer(self, task):
@@ -717,6 +723,8 @@ class Assistant:
     def start_job(self, task, want="auto", fresh=False, depth="quick"):
         if TEST:
             return "On it. I'll tell you when it's done."
+        if settings.get("research") == "off":
+            return "Web research is switched off in the assistant's settings."
         try:
             if not fresh and (known := self.known_answer(task)):
                 return known
@@ -725,7 +733,7 @@ class Assistant:
         engine, why = self.pick_engine(want)
         self.jobs.append(f"Looking into: {task}")
         threading.Thread(target=self.run_job, args=(task, engine, why, depth), daemon=True).start()
-        who = "Claude" if engine == "claude" else "the local model" + (f", because {why}" if want != "local" and "limit" in why else "")
+        who = background.AGENTS[engine] if engine in background.AGENTS else "the local model" + (f", because {why}" if want != "local" and "limit" in why else "")
         if depth == "deep":
             return f"I'll research that properly with {who}. It takes a few minutes, and the full report goes in your notes."
         return f"On it, asking {who}. I'll tell you when it's done."
@@ -743,11 +751,11 @@ class Assistant:
             note = f"Made by the local model from {len(r['facts'])} facts found on the cited pages. The wording and conclusions are the model's own, so check important points." + (f" {_n(len(cut), 'sentence')} without support removed." if cut else "") + \
                 (" Web search was not available for part of it, so this is less complete than usual." if resting else "")
             return r["spoken"], [s["url"] for s in r["sources"]], (r["report"], note) if depth == "deep" else None
-        out = background.run_claude(task, depth); parts = background.split_report(out) if depth == "deep" else None
+        out = background.run_agent(engine, task, depth); parts = background.split_report(out) if depth == "deep" else None
         if not parts:
             return (*background.split_sources(out), None)
         spoken, report, urls = parts; checked, ok, bad = verify(report, urls)
-        note = f"Made by Claude. Figures looked up again on the cited pages: {ok} of {checked} lines confirmed." if checked else "Made by Claude. The cited pages could not be checked again."
+        who = background.AGENTS[engine]; note = f"Made by {who}. Figures looked up again on the cited pages: {ok} of {checked} lines confirmed." if checked else f"Made by {who}. The cited pages could not be checked again."
         if bad:
             note += " Not found again, so check these yourself:\n" + "\n".join(f"- {', '.join(map(str, m))} in: {l.strip('|- ')[:160]}" for l, m in bad)
         return spoken, urls, (report, note)
@@ -765,9 +773,9 @@ class Assistant:
             try:
                 body, sources, report = self.do_research(task, engine, depth)
             except Exception as e:
-                if engine != "claude":
+                if engine not in background.AGENTS:
                     raise
-                print(f"claude job failed ({e}); running it locally", flush=True)
+                print(f"{engine} job failed ({e}); running it locally", flush=True)
                 engine = "local"; body, sources, report = self.do_research(task, engine, depth)
         except Exception as e:
             body, sources = f"The background search failed: {str(e)[:120]}", []
@@ -970,7 +978,7 @@ class Assistant:
         def produce():  # synthesise the next chunk while the loop below plays this one
             try:
                 for c in chunks(text):
-                    q.put(self.tts.create(c, voice="am_michael", lang="en-us"))
+                    q.put(self.tts.create(c, voice=VOICE, lang="en-us"))
             except Exception as e:
                 q.put(e)
             q.put(None)
