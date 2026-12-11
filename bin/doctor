@@ -11,7 +11,8 @@ rows = []   # (level, what, detail, fix): ok, warn (works, but less), fail (won'
 
 
 def note(level, what, detail="", fix=""):
-    rows.append({"level": level, "what": what, "detail": detail, "fix": fix})
+    home = os.path.expanduser("~")   # shown as ~, so the output can go into a public bug report
+    rows.append({"level": level, "what": what, "detail": str(detail).replace(home, "~"), "fix": str(fix).replace(home, "~")})
 
 
 def run(*cmd, timeout=10):
@@ -36,6 +37,8 @@ cfg = settings.load()
 note("ok" if shutil.which("omarchy") and os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") else "fail", "Omarchy with Hyprland",
      "found" if shutil.which("omarchy") else "not found", "The assistant is made for Omarchy only.")
 note("ok", "Assistant folder", ROOT, "")
+_, version = run("git", "-C", ROOT, "describe", "--tags", "--always", "--dirty"); _, omarchy = run("omarchy", "version")
+note("ok", "Versions", f"assistant {version or 'unknown'}, Omarchy {omarchy or 'unknown'}", "")
 
 # ---- Python and voice
 code, _ = run(os.path.join(ROOT, "bin/python"), "-c", "import numpy, kokoro_onnx")

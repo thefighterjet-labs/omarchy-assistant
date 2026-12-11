@@ -1,0 +1,40 @@
+name: Report a problem
+description: Something doesn't work, or works badly, on your setup.
+labels: [problem]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for trying it. Please don't paste emails, calendar events, keys or anything else private: issues are public.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you said or typed, what you expected, and what it did instead.
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: bin/doctor --json
+      description: |
+        Run this and paste the result. It shows what your machine has, with your home folder written as ~ and no keys.
+        `~/.config/omarchy/plugins/thefighterjet.assistant-pill/bin/doctor --json`
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: The assistant's log (optional)
+      description: |
+        `journalctl --user -u omarchy-assistant -n 60 --no-pager`
+        Read it before pasting: it can contain what you asked. Remove anything private.
+      render: text
+  - type: dropdown
+    id: setup
+    attributes:
+      label: Graphics card
+      options: [NVIDIA, AMD, Intel, None]
+    validations:
+      required: true
