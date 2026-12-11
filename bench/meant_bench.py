@@ -1,4 +1,4 @@
-"""The step that decides whether a question back is needless. Real model, a few seconds.   python bench/meant_test.py"""
+"""The step that decides whether a question back is needless. Real model, a few seconds.   python bench/meant_bench.py"""
 import os, sys, threading, time
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [os.path.dirname(HERE), HERE]
 import polite  # noqa: E402
