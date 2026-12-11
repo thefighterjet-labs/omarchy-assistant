@@ -6,7 +6,8 @@ PartOf=graphical-session.target
 StartLimitIntervalSec=0
 
 [Service]
-ExecStart=%h/Projects/omarchy-assistant/bin/run-daemon.sh
+# bin/install sets this to the folder it runs from.
+ExecStart=%h/.config/omarchy/plugins/thefighterjet.assistant-pill/bin/run-daemon.sh
 Environment=PYTHONUNBUFFERED=1
 Restart=on-failure
 RestartSec=3

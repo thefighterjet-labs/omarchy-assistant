@@ -35,14 +35,13 @@ cfg = settings.load()
 # ---- the desktop
 note("ok" if shutil.which("omarchy") and os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") else "fail", "Omarchy with Hyprland",
      "found" if shutil.which("omarchy") else "not found", "The assistant is made for Omarchy only.")
-where = os.path.expanduser("~/Projects/omarchy-assistant")
-note("ok" if os.path.realpath(where) == ROOT else "fail", "Project folder", ROOT, f"Move or clone it to {where}: the pill and the service look for it there.")
+note("ok", "Assistant folder", ROOT, "")
 
 # ---- Python and voice
 code, _ = run(os.path.join(ROOT, "bin/python"), "-c", "import numpy, kokoro_onnx")
 note("ok" if code == 0 else "fail", "Python environment", "numpy and kokoro-onnx" if code == 0 else "missing", "Run bin/setup")
 for f, want in VOICE.items():
-    p = os.path.join(ROOT, "models", f)
+    p = settings.voice_file(f, ROOT)
     good = os.path.exists(p) and hashlib.sha256(open(p, "rb").read()).hexdigest() == want
     note("ok" if good else "fail", f"Voice file {f}", "checked" if good else "missing or damaged", "Run bin/setup")
 

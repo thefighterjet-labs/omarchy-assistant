@@ -1,14 +1,16 @@
 #!/bin/sh
-# Makes the Python environment (.venv) and downloads the voice (about 115 MB). Safe to run again. Needs uv and curl.
+# Makes the Python environment and downloads the voice (about 115 MB) into ~/.local/share/omarchy-assistant,
+# outside this folder: Omarchy refuses a plugin folder with links in it. Safe to run again. Needs uv and curl.
 set -e
-cd "$(dirname "$(readlink -f "$0")")/.."
-[ -x .venv/bin/python ] || uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python numpy==2.5.5 kokoro-onnx==0.6.1
-mkdir -p models
+D=${XDG_DATA_HOME:-$HOME/.local/share}/omarchy-assistant
+mkdir -p "$D/voice"
+[ -x "$D/venv/bin/python" ] || uv venv --python 3.12 "$D/venv"
+uv pip install --python "$D/venv/bin/python" numpy==2.5.5 kokoro-onnx==0.6.1
 get() {
-  [ -f "models/$1" ] && echo "$2  models/$1" | sha256sum -c --quiet && return
-  curl -fL --progress-bar -o "models/$1.part" "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/$1"
-  echo "$2  models/$1.part" | sha256sum -c --quiet && mv "models/$1.part" "models/$1"
+  f="$D/voice/$1"
+  [ -f "$f" ] && echo "$2  $f" | sha256sum -c --quiet && return
+  curl -fL --progress-bar -o "$f.part" "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/$1"
+  echo "$2  $f.part" | sha256sum -c --quiet && mv "$f.part" "$f"
 }
 get kokoro-v1.0.int8.onnx 6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb
 get voices-v1.0.bin bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d

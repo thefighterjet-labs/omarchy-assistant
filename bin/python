@@ -1,7 +1,8 @@
 #!/bin/sh
-# This project's Python: the one bin/setup made, else the environment it was first built with.
+# The assistant's Python: the one bin/setup made, else a .venv in this folder, else the environment it was first built with.
 HERE=$(dirname "$(readlink -f "$0")")/..
-for p in "$HERE/.venv/bin/python" "$HOME/Projects/omarchy-voice/.venv/bin/python"; do
+DATA=${XDG_DATA_HOME:-$HOME/.local/share}/omarchy-assistant
+for p in "$DATA/venv/bin/python" "$HERE/.venv/bin/python" "$HOME/Projects/omarchy-voice/.venv/bin/python"; do
   [ -x "$p" ] && exec "$p" "$@"
 done
 echo "No Python environment yet: run bin/setup" >&2; exit 1

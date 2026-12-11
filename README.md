@@ -45,17 +45,17 @@ Measured on the one machine it is used on (RTX 4070 Ti 12 GB, 16 GB memory, Ryze
 ## Install
 
 ```sh
-git clone https://github.com/thefighterjet-labs/omarchy-assistant ~/Projects/omarchy-assistant
-cd ~/Projects/omarchy-assistant
+omarchy plugin add https://github.com/thefighterjet-labs/omarchy-assistant.git --enable
+cd ~/.config/omarchy/plugins/thefighterjet.assistant-pill
 bin/doctor       # what this machine has and lacks; changes nothing
 bin/install      # asks which model and research agent, then sets everything up; safe to run again
 ```
 
-`bin/install` makes a Python environment in the folder, downloads the voice (about 115 MB) and the model you choose, puts the pill in the bar, starts the service and adds the key **Super+Z** (it asks first; `--key` picks another). Then hold Super+Z and talk.
+`omarchy plugin add` downloads the assistant and puts its pill in the bar. `bin/install` makes a Python environment and downloads the voice (about 115 MB) into `~/.local/share/omarchy-assistant`, downloads the model you choose, starts the service and adds the key **Super+Z** (it asks first; `--key` picks another). Then hold Super+Z and talk. Update with `omarchy plugin update thefighterjet.assistant-pill`, then `systemctl --user restart omarchy-assistant`.
 
 Optional, read only: `bin/connect-calendar` (Google Calendar) and `bin/connect-gmail` (Gmail, with your own Google project). Each explains its steps at the top of the file.
 
-**Remove it:** `bin/uninstall` takes away the service, the pill and the key. Your conversations, connections, settings and the models stay unless you add `--data` or `--models`.
+**Remove it:** `bin/uninstall` takes away the service, the key, the pill and this folder. Your conversations, connections, settings and the models stay unless you add `--data` or `--models`.
 
 ## Settings
 
@@ -90,7 +90,7 @@ Saying "stop telling me about my agents" turns agent news off.
 | Folder | What |
 |---|---|
 | `asst/` | The assistant: `daemon.py` (main loop), `tools.py` (actions), `gate.py` (approvals), `memory.py`, `watcher.py` (agent news), `settings.py`, and one file per subject |
-| `pill/` | The bar widget (Quickshell, QML). It is published as its own repo, omarchy-assistant-pill, which bin/install adds with `omarchy plugin add` |
+| `pill/` | The bar widget (Quickshell, QML). `manifest.json` at the top makes the whole repo an Omarchy plugin |
 | `bin/` | `install`, `uninstall`, `doctor`, `setup`, the start script, command line control, sign-in for Gmail and Calendar |
 | `systemd/` | The user service |
 | `bench/` | Tests. `*_test.py` need no model; `*_bench.py` and `*_answers.py` ask the real one, with made-up data |

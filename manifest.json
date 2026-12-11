@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "thefighterjet.assistant-pill",
+  "name": "Assistant Pill",
+  "version": "0.1.0",
+  "author": "thefighterjet",
+  "description": "A local voice assistant for Omarchy: hold Super+Z and talk. This adds its pill to the bar; run bin/install in this folder for the rest.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "pill/thefighterjet.assistant-pill/BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Assistant",
+    "description": "Voice assistant status and approvals",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "center"
+  }
+}

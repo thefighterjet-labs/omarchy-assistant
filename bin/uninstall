@@ -26,9 +26,6 @@ def gone(path):
 if not o.yes and not o.dry_run and input("Remove the assistant's service, pill and voice key? [y/N] ").strip().lower() != "y":
     sys.exit("Nothing changed.")
 print("== The service"); do("systemctl", "--user", "disable", "--now", "omarchy-assistant"); gone(os.path.join(HOME, ".config/systemd/user/omarchy-assistant.service")); do("systemctl", "--user", "daemon-reload")
-print("== The pill")
-if os.path.lexists(os.path.join(HOME, ".config/omarchy/plugins", PILL)):
-    do("omarchy", "plugin", "remove", PILL, "--yes")
 print("== The voice key")
 binds = os.path.join(HOME, ".config/hypr/bindings.lua"); text = open(binds).read() if os.path.exists(binds) else ""
 if BEGIN in text and END in text:
@@ -42,7 +39,14 @@ if o.models:
     print("== The models"); cfg = settings.load()
     for m in (cfg["model"], cfg["embed_model"]):
         do("ollama", "rm", m)
+    gone(settings.DATA)  # the Python environment and the voice
     print("   The base model the assistant model was made from stays: remove it with ollama rm if no other program uses it.")
 if o.data:
     print("== Your data"); gone(os.path.join(HOME, ".local/state/omarchy-assistant")); gone(os.path.dirname(settings.PATH))
-print("\nDone. This folder stays: delete it yourself if you want." + ("" if o.data else " Your conversations, connections and settings are kept (--data removes them)."))
+plugin = os.path.join(HOME, ".config/omarchy/plugins", PILL)
+print("== The pill and the assistant's code")
+if os.path.lexists(plugin):
+    do("omarchy", "plugin", "remove", PILL, "--yes")
+print("\nDone." + ("" if os.path.realpath(plugin) == ROOT else f" {ROOT} stays: delete it yourself if you want.")
+      + ("" if o.data else " Your conversations, connections and settings are kept (--data removes them).")
+      + ("" if o.models else " The models, the voice and the Python environment are kept (--models removes them)."))

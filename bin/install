@@ -6,7 +6,7 @@ import argparse, json, os, re, shutil, subprocess, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__))); HOME = os.path.expanduser("~")
 sys.path.insert(0, ROOT)
 from asst import settings  # noqa: E402
-PILL = "thefighterjet.assistant-pill"; PILL_URL = os.environ.get("ASST_PILL_URL") or "https://github.com/thefighterjet-labs/omarchy-assistant-pill.git"
+PILL = "thefighterjet.assistant-pill"; REPO = os.environ.get("ASST_REPO_URL") or "https://github.com/thefighterjet-labs/omarchy-assistant.git"
 BEGIN, END = "-- omarchy-assistant: added by bin/install", "-- end of omarchy-assistant"
 MODELS = [("gemma4:e4b-it-qat", "Gemma 4 E4B: the tested one. About 6 GB to download, for a 12 GB graphics card"),
           ("gemma4:e2b-it-qat", "Gemma 4 E2B: smaller and less accurate. About 4 GB, for an 8 GB card. Untested")]
@@ -48,8 +48,6 @@ def nvidia_gb():
 
 if not shutil.which("omarchy"):
     sys.exit("This is made for Omarchy, and Omarchy isn't here.")
-if os.path.realpath(os.path.join(HOME, "Projects/omarchy-assistant")) != ROOT:
-    sys.exit(f"Put this folder at {HOME}/Projects/omarchy-assistant first: the pill and the service look for it there.")
 if not shutil.which("ollama"):
     sys.exit("Install Ollama first (an NVIDIA card needs ollama-cuda), then run: sudo systemctl enable --now ollama")
 
@@ -86,17 +84,18 @@ if not o.dry_run:
 say("The pill in the bar")
 pills = subprocess.run(["omarchy", "plugin", "list", "--json"], stdout=subprocess.PIPE, text=True).stdout
 pill = next((p for p in json.loads(pills or "[]") if p.get("id") == PILL), None)
-if pill is None:
-    do("omarchy", "plugin", "add", PILL_URL, "--enable", "--yes")
+if pill is None:  # this folder was cloned by hand: Omarchy adds its own copy, for the pill
+    do("omarchy", "plugin", "add", REPO, "--enable", "--yes")
 elif not pill.get("enabled"):
     do("omarchy", "plugin", "enable", PILL)
 else:
     print("   already in the bar; update it with: omarchy plugin update " + PILL)
 
 say("The service")
-unit = os.path.join(HOME, ".config/systemd/user/omarchy-assistant.service"); print(f"   copy systemd/omarchy-assistant.service -> {unit}")
+unit = os.path.join(HOME, ".config/systemd/user/omarchy-assistant.service"); print(f"   systemd/omarchy-assistant.service -> {unit}, running {ROOT}")
 if not o.dry_run:
-    os.makedirs(os.path.dirname(unit), exist_ok=True); shutil.copy(os.path.join(ROOT, "systemd/omarchy-assistant.service"), unit)
+    text = open(os.path.join(ROOT, "systemd/omarchy-assistant.service")).read()
+    os.makedirs(os.path.dirname(unit), exist_ok=True); open(unit, "w").write(re.sub(r"(?m)^ExecStart=.*$", f"ExecStart={ROOT}/bin/run-daemon.sh", text))
 do("systemctl", "--user", "daemon-reload"); do("systemctl", "--user", "enable", "omarchy-assistant"); do("systemctl", "--user", "restart", "omarchy-assistant")
 
 say(f"The voice key: hold {o.key} to talk")

@@ -26,3 +26,15 @@ def load():
 
 def get(key):
     return load()[key]
+
+
+# The Python environment and the voice live here, outside the code's folder: Omarchy refuses a plugin folder with links in it.
+DATA = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "omarchy-assistant")
+
+
+def voice_file(name, root):
+    """A voice file: where bin/setup puts it, else in an older checkout's models folder."""
+    for d in (os.path.join(DATA, "voice"), os.path.join(root, "models")):
+        if os.path.exists(os.path.join(d, name)):
+            return os.path.join(d, name)
+    return os.path.join(DATA, "voice", name)

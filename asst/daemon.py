@@ -213,7 +213,7 @@ class Assistant:
         self.set_state("thinking", "Loading speech models…")
         from kokoro_onnx import Kokoro
         t = time.perf_counter()
-        self.tts = Kokoro(os.path.join(ROOT, "models/kokoro-v1.0.int8.onnx"), os.path.join(ROOT, "models/voices-v1.0.bin"))
+        self.tts = Kokoro(settings.voice_file("kokoro-v1.0.int8.onnx", ROOT), settings.voice_file("voices-v1.0.bin", ROOT))
         self._ollama([{"role": "user", "content": "hi"}], tools=False)  # load + keep the model warm
         self.load_ms = round((time.perf_counter() - t) * 1000)
         self.wav = os.path.join(RUN, "ptt.wav")

@@ -16,7 +16,8 @@ BarWidget {
 
   readonly property string home: Quickshell.env("HOME") || ""
   readonly property string runDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/omarchy-assistant"
-  readonly property string ctl: home + "/Projects/omarchy-assistant/bin/asst-ctl"
+  // The assistant's own folder: this file is in pill/thefighterjet.assistant-pill of it, wherever it was installed.
+  readonly property string ctl: decodeURIComponent(Qt.resolvedUrl("../../bin/asst-ctl").toString().replace(/^file:\/\//, ""))
 
   property string phase: "idle"      // not "state": every Item already has one
   property string detail: ""
