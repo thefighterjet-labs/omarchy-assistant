@@ -10,14 +10,14 @@ import qs.Ui
 // from file content: the only commands are the fixed ones below.
 BarWidget {
   id: root
-  moduleName: "thefighterjet.assistant-pill"
+  moduleName: "thefighterjet.assistant"
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
 
   readonly property string home: Quickshell.env("HOME") || ""
   readonly property string runDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/omarchy-assistant"
-  // The assistant's own folder: this file is in pill/thefighterjet.assistant-pill of it, wherever it was installed.
-  function own(p) { return decodeURIComponent(Qt.resolvedUrl("../../" + p).toString().replace(/^file:\/\//, "")) }
+  // The assistant's own folder: this file is in its pill/ folder, wherever it was installed.
+  function own(p) { return decodeURIComponent(Qt.resolvedUrl("../" + p).toString().replace(/^file:\/\//, "")) }
   readonly property string ctl: own("bin/asst-ctl")
   readonly property string folder: own("").replace(/\/$/, "")
 

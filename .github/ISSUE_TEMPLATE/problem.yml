@@ -19,7 +19,7 @@ body:
       label: bin/doctor --json
       description: |
         Run this and paste the result. It shows what your machine has, with your home folder written as ~ and no keys.
-        `~/.config/omarchy/plugins/thefighterjet.assistant-pill/bin/doctor --json`
+        `~/.config/omarchy/plugins/thefighterjet.assistant/bin/doctor --json`
       render: json
     validations:
       required: true

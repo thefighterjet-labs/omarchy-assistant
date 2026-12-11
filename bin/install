@@ -6,7 +6,7 @@ import argparse, json, os, re, shutil, subprocess, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__))); HOME = os.path.expanduser("~")
 sys.path.insert(0, ROOT)
 from asst import models, settings  # noqa: E402
-PILL = "thefighterjet.assistant-pill"; REPO = os.environ.get("ASST_REPO_URL") or "https://github.com/thefighterjet-labs/omarchy-assistant.git"
+PILL = "thefighterjet.assistant"; REPO = os.environ.get("ASST_REPO_URL") or "https://github.com/thefighterjet-labs/omarchy-assistant.git"
 BEGIN, END = "-- omarchy-assistant: added by bin/install", "-- end of omarchy-assistant"
 MODELS = [("gemma4:e4b-it-qat", "Gemma 4 E4B: the tested one. About 6 GB to download, for a 12 GB graphics card"),
           ("gemma4:e2b-it-qat", "Gemma 4 E2B: smaller and less accurate. About 4 GB, for an 8 GB card. Untested")]

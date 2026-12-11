@@ -90,7 +90,7 @@ except Exception:
 # ---- desktop parts
 code, out = run("omarchy", "plugin", "list", "--json")
 try:
-    pill = next((p for p in json.loads(out) if p.get("id") == "thefighterjet.assistant-pill"), None)
+    pill = next((p for p in json.loads(out) if p.get("id") == "thefighterjet.assistant"), None)
 except ValueError:
     pill = None
 note("ok" if pill and pill.get("enabled") else "fail", "Pill in the bar", ("enabled" if pill.get("enabled") else "added but switched off") if pill else "not installed",

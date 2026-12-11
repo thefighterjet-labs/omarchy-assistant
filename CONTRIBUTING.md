@@ -22,7 +22,7 @@ The whole repository is the Omarchy plugin, so work in the plugin folder, with y
 
 ```sh
 omarchy plugin add https://github.com/<you>/omarchy-assistant.git --enable
-cd ~/.config/omarchy/plugins/thefighterjet.assistant-pill
+cd ~/.config/omarchy/plugins/thefighterjet.assistant
 bin/install                      # or click Set up assistant on the pill
 git checkout -b my-change
 ```

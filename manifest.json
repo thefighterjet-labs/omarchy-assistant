@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "id": "thefighterjet.assistant-pill",
+  "id": "thefighterjet.assistant",
   "name": "Assistant Pill",
   "version": "0.2.0",
   "author": "thefighterjet",
@@ -9,7 +9,7 @@
     "bar-widget"
   ],
   "entryPoints": {
-    "barWidget": "pill/thefighterjet.assistant-pill/BarWidget.qml"
+    "barWidget": "pill/BarWidget.qml"
   },
   "barWidget": {
     "displayName": "Assistant",
