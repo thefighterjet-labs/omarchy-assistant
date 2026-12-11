@@ -26,7 +26,9 @@ def gone(path):
 if not o.yes and not o.dry_run and input("Remove the assistant's service, pill and voice key? [y/N] ").strip().lower() != "y":
     sys.exit("Nothing changed.")
 print("== The service"); do("systemctl", "--user", "disable", "--now", "omarchy-assistant"); gone(os.path.join(HOME, ".config/systemd/user/omarchy-assistant.service")); do("systemctl", "--user", "daemon-reload")
-print("== The pill"); do("omarchy", "plugin", "disable", PILL); gone(os.path.join(HOME, ".config/omarchy/plugins", PILL))
+print("== The pill")
+if os.path.lexists(os.path.join(HOME, ".config/omarchy/plugins", PILL)):
+    do("omarchy", "plugin", "remove", PILL, "--yes")
 print("== The voice key")
 binds = os.path.join(HOME, ".config/hypr/bindings.lua"); text = open(binds).read() if os.path.exists(binds) else ""
 if BEGIN in text and END in text:

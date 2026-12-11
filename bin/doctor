@@ -91,7 +91,8 @@ try:
     pill = next((p for p in json.loads(out) if p.get("id") == "thefighterjet.assistant-pill"), None)
 except ValueError:
     pill = None
-note("ok" if pill and str(pill.get("state", "enabled")) == "enabled" else "fail", "Pill in the bar", "enabled" if pill else "not installed", "Run bin/install")
+note("ok" if pill and pill.get("enabled") else "fail", "Pill in the bar", ("enabled" if pill.get("enabled") else "added but switched off") if pill else "not installed",
+     f"Run bin/install, or: omarchy plugin enable {pill['id']}" if pill else "Run bin/install")
 code, out = run("systemctl", "--user", "is-active", "omarchy-assistant")
 note("ok" if out == "active" else "fail", "Assistant service", out or "not installed", "Run bin/install, or: journalctl --user -u omarchy-assistant")
 bound = any("asst-ctl ptt-down" in open(os.path.join(d, f), errors="ignore").read() for d in [os.path.expanduser("~/.config/hypr")] if os.path.isdir(d) for f in os.listdir(d) if f.endswith((".lua", ".conf")))

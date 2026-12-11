@@ -6,7 +6,8 @@ import argparse, json, os, re, shutil, subprocess, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__))); HOME = os.path.expanduser("~")
 sys.path.insert(0, ROOT)
 from asst import settings  # noqa: E402
-PILL = "thefighterjet.assistant-pill"; BEGIN, END = "-- omarchy-assistant: added by bin/install", "-- end of omarchy-assistant"
+PILL = "thefighterjet.assistant-pill"; PILL_URL = os.environ.get("ASST_PILL_URL") or "https://github.com/thefighterjet-labs/omarchy-assistant-pill.git"
+BEGIN, END = "-- omarchy-assistant: added by bin/install", "-- end of omarchy-assistant"
 MODELS = [("gemma4:e4b-it-qat", "Gemma 4 E4B: the tested one. About 6 GB to download, for a 12 GB graphics card"),
           ("gemma4:e2b-it-qat", "Gemma 4 E2B: smaller and less accurate. About 4 GB, for an 8 GB card. Untested")]
 a = argparse.ArgumentParser(); a.add_argument("--model"); a.add_argument("--research", choices=settings.CHOICES["research"]); a.add_argument("--key", default="SUPER + Z")
@@ -83,10 +84,14 @@ if not o.dry_run:
     os.makedirs(os.path.join(HOME, ".local/state/omarchy-assistant"), exist_ok=True)
 
 say("The pill in the bar")
-dest = os.path.join(HOME, ".config/omarchy/plugins", PILL); print(f"   copy pill/{PILL} -> {dest}")
-if not o.dry_run:
-    shutil.copytree(os.path.join(ROOT, "pill", PILL), dest, dirs_exist_ok=True)
-do("omarchy", "plugin", "enable", PILL, "--section", "right", check=False)
+pills = subprocess.run(["omarchy", "plugin", "list", "--json"], stdout=subprocess.PIPE, text=True).stdout
+pill = next((p for p in json.loads(pills or "[]") if p.get("id") == PILL), None)
+if pill is None:
+    do("omarchy", "plugin", "add", PILL_URL, "--enable", "--yes")
+elif not pill.get("enabled"):
+    do("omarchy", "plugin", "enable", PILL)
+else:
+    print("   already in the bar; update it with: omarchy plugin update " + PILL)
 
 say("The service")
 unit = os.path.join(HOME, ".config/systemd/user/omarchy-assistant.service"); print(f"   copy systemd/omarchy-assistant.service -> {unit}")
