@@ -21,6 +21,6 @@ jobs:
         env:
           ASST_CI: "1"
         run: |
-          for t in controls_test watcher_test gcal_test gmail_test keep_test key_test mailtext_test mic_test reminder_test; do
+          for t in settings_test controls_test watcher_test gcal_test gmail_test keep_test key_test mailtext_test mic_test reminder_test; do
             echo "== $t"; timeout 300 python "bench/$t.py" || exit 1
           done

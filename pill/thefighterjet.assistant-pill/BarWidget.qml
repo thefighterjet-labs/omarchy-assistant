@@ -19,6 +19,18 @@ BarWidget {
   // The assistant's own folder: this file is in pill/thefighterjet.assistant-pill of it, wherever it was installed.
   function own(p) { return decodeURIComponent(Qt.resolvedUrl("../../" + p).toString().replace(/^file:\/\//, "")) }
   readonly property string ctl: own("bin/asst-ctl")
+  readonly property string folder: own("").replace(/\/$/, "")
+
+  // Right-click: the settings card. An answer, a question or the emails take its place.
+  property bool settingsOpen: false
+  function toggleSettings() {
+    if (settingsOpen) { settingsOpen = false; return }
+    if (popupOpen) return                  // a question stays until Allow or Deny
+    if (boxToken) closeBox()
+    typing = false
+    settingsOpen = true
+    settingsCard.refresh()
+  }
 
   // Right after `omarchy plugin add` only the pill is here. A click runs bin/install in a terminal: it asks first,
   // since it downloads the model and adds a service and a key. Nothing is set up without that click.
@@ -55,7 +67,7 @@ BarWidget {
     if (popupOpen) shown = { text: question ? clip(question.action, 600) : detail,   // not `action`: that may still be the old one at this moment
                                more: question ? clip(question.detail, 240) : "", asks: question !== null }
   }
-  onPopupOpenChanged: { hold(); if (popupOpen) closeBox() }   // an answer or question takes the place of the emails
+  onPopupOpenChanged: { hold(); if (popupOpen) { closeBox(); settingsOpen = false } }   // an answer or question takes the place of the emails and settings
   onQuestionChanged: hold()
   onDetailChanged: hold()
 
@@ -118,6 +130,7 @@ BarWidget {
   }
 
   function toggleTyping() {
+    settingsOpen = false
     if (boxToken) closeBox()
     else if (typing) close()
     else if (canType) { close(); typing = true }
@@ -200,6 +213,7 @@ BarWidget {
   IpcHandler {
     target: root.moduleName
     function type(): void { root.toggleTyping() }
+    function settings(): void { root.toggleSettings() }
   }
 
   // One clock for every mark, running only while something moves. With animations
@@ -230,8 +244,12 @@ BarWidget {
     labelVisible: false
     text: root.phase   // keeps the button visible; the row below is what is drawn
     fixedWidth: vertical ? -1 : content.implicitWidth + Style.space(22)
-    tooltipText: drop.visible || typeDrop.visible || mailDrop.visible ? "" : strings.t(root.setUp ? "tooltip" : "setupTip")   // it would cover the neck
-    onPressed: function(mouseButton) { if (root.setUp) root.toggleTyping(); else root.runSetup() }
+    tooltipText: drop.visible || typeDrop.visible || mailDrop.visible || settingsDrop.visible ? "" : strings.t(root.setUp ? "tooltip" : "setupTip")   // it would cover the neck
+    onPressed: function(mouseButton) {
+      if (!root.setUp) root.runSetup()
+      else if (mouseButton === Qt.RightButton) root.toggleSettings()
+      else root.toggleTyping()
+    }
     Behavior on fixedWidth { NumberAnimation { duration: Style.duration(180); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut } }
   }
 
@@ -242,7 +260,7 @@ BarWidget {
     fontFamily: button.fontFamily
     fontSize: button.fontSize
     labelled: !button.vertical
-    opacity: (drop.visible || typeDrop.visible || mailDrop.visible) && drop.joined ? 0 : 1   // the drop draws it again, on top of its own body
+    opacity: (drop.visible || typeDrop.visible || mailDrop.visible || settingsDrop.visible) && drop.joined ? 0 : 1   // the drop draws it again, on top of its own body
   }
 
   // Typing has a drop of its own that takes the keyboard. The one for answers and approvals below never does.
@@ -366,6 +384,33 @@ BarWidget {
         Button { text: strings.t("allow"); bordered: true; onClicked: root.reply("yes") }
         Button { text: strings.t("deny"); bordered: true; onClicked: root.reply("no") }
       }
+    }
+  }
+
+  DropPanel {
+    id: settingsDrop
+    pill: capsule
+    bar: root.bar
+    open: root.settingsOpen
+    keyboardFor: settingsCard
+    contentWidth: Style.space(480)
+    contentHeight: settingsCard.implicitHeight
+    onDismissed: root.settingsOpen = false
+    onPressedInside: settingsCard.forceActiveFocus()
+
+    face: PillFace {
+      pill: root
+      ink: root.dropInk
+      fontFamily: button.fontFamily
+      fontSize: button.fontSize
+    }
+
+    SettingsCard {
+      id: settingsCard
+      width: parent.width
+      folder: root.folder
+      words: key => strings.t(key)
+      onClosed: root.settingsOpen = false
     }
   }
 }

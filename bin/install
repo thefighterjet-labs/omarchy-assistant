@@ -5,7 +5,7 @@ import argparse, json, os, re, shutil, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__))); HOME = os.path.expanduser("~")
 sys.path.insert(0, ROOT)
-from asst import settings  # noqa: E402
+from asst import models, settings  # noqa: E402
 PILL = "thefighterjet.assistant-pill"; REPO = os.environ.get("ASST_REPO_URL") or "https://github.com/thefighterjet-labs/omarchy-assistant.git"
 BEGIN, END = "-- omarchy-assistant: added by bin/install", "-- end of omarchy-assistant"
 MODELS = [("gemma4:e4b-it-qat", "Gemma 4 E4B: the tested one. About 6 GB to download, for a 12 GB graphics card"),
@@ -60,7 +60,7 @@ do("ollama", "pull", base)
 caps = json.loads(subprocess.run(["curl", "-s", "http://127.0.0.1:11434/api/show", "-d", json.dumps({"model": base})], capture_output=True, text=True).stdout or "{}").get("capabilities") or []
 if not o.dry_run and not {"audio", "tools"} <= set(caps):
     sys.exit(f"{base} can't {' or '.join(sorted({'hear audio', 'use tools'} - {'hear audio' if 'audio' in caps else '', 'use tools' if 'tools' in caps else ''}))}. Choose another model.")
-alias = "assistant-" + re.sub(r"[^a-z0-9.-]+", "-", base.lower()).strip("-")
+alias = models.alias(base)
 with tempfile.NamedTemporaryFile("w", suffix=".Modelfile", delete=False) as f:
     f.write(f"FROM {base}\nPARAMETER num_ctx 8192\n")   # 8192 tokens: the assistant's instructions and tools need about 5,500
 do("ollama", "create", alias, "-f", f.name); os.unlink(f.name)

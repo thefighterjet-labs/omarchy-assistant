@@ -1,0 +1,215 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import qs.Commons
+import qs.Commons as Commons
+import qs.Ui
+
+// The assistant's settings, under the pill. Everything is read and changed through bin/asst-settings, which checks
+// every value; this only passes fixed words and names it was given by that same command, as arguments, never to a shell.
+Item {
+  id: card
+
+  required property string folder         // the assistant's folder, for bin/asst-settings and the terminal jobs
+  property var words: key => key          // the widget's translations
+  signal closed()
+
+  property var info: null                 // what `bin/asst-settings show` printed
+  property string status: ""
+  property bool busy: change.running
+  property int voiceAt: 0                 // the voice being looked at; saved only with Use
+  readonly property color ink: Commons.Color.popups.text
+  readonly property var voices: info ? info.voices : []
+  readonly property var looking: voices.length ? voices[Math.max(0, Math.min(voiceAt, voices.length - 1))] : null
+
+  implicitHeight: column.implicitHeight
+  focus: true
+  Keys.onEscapePressed: card.closed()
+
+  function refresh() { show.running = true }
+  function run(args) {
+    if (change.running) return
+    status = ""
+    change.command = [folder + "/bin/asst-settings"].concat(args)
+    change.running = true
+  }
+  function terminal(script) {   // a fixed script of this folder, in Omarchy's floating terminal
+    term.command = ["omarchy-launch-floating-terminal-with-presentation", "'" + (folder + "/bin/" + script).replace(/'/g, "'\\''") + "'"]
+    term.running = true
+  }
+  function clip(s, n) { s = String(s || ""); return s.length > n ? s.slice(0, n - 1) + "…" : s }
+
+  Process {
+    id: show
+    command: [card.folder + "/bin/asst-settings", "show"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        try {
+          const d = JSON.parse(text)
+          card.info = d
+          const i = d.voices.findIndex(v => v.value === d.voice)
+          card.voiceAt = i >= 0 ? i : 0
+        } catch (e) { card.status = card.words("settingsUnreadable") }
+      }
+    }
+  }
+  Process {
+    id: change
+    stdout: SplitParser {
+      onRead: line => { try { const d = JSON.parse(line); if (d.say) card.status = card.clip(d.say, 200) } catch (e) {} }
+    }
+    onExited: card.refresh()
+  }
+  Process { id: term }
+
+  component Heading: Text {
+    textFormat: Text.PlainText
+    color: card.ink
+    opacity: 0.7
+    font.family: Style.font.family
+    font.pixelSize: Style.font.caption
+    font.bold: true
+  }
+  component Line: Text {
+    textFormat: Text.PlainText
+    color: card.ink
+    font.family: Style.font.family
+    font.pixelSize: Style.font.body
+    elide: Text.ElideRight
+  }
+
+  Column {
+    id: column
+    width: parent.width
+    spacing: Style.space(10)
+
+    Text {
+      textFormat: Text.PlainText
+      text: card.words("settings")
+      color: card.ink
+      font.family: Style.font.family
+      font.pixelSize: Style.font.subtitle
+      font.bold: true
+    }
+
+    Line { visible: !card.info; text: card.words("loading"); opacity: 0.7 }
+
+    // ---- the model
+    Heading { visible: !!card.info; text: card.words("model") }
+    Line { visible: !!card.info && card.info.modelsProblem !== ""; text: card.info ? card.info.modelsProblem : "" }
+    Repeater {
+      model: card.info ? card.info.models : []
+      delegate: Item {
+        required property var modelData
+        width: column.width
+        height: Math.max(pick.implicitHeight, Style.space(30))
+        Button {
+          id: pick
+          anchors.left: parent.left
+          anchors.right: parent.right
+          leftAlign: true
+          bordered: true
+          selected: modelData.inUse
+          enabled: !card.busy && !modelData.inUse
+          text: card.clip(modelData.name, 40) + "  ·  " + (modelData.inUse ? card.words("inUse")
+                : modelData.installed ? card.words("use") : card.words("download").arg(Commons.I18n.formatNumber(modelData.size_gb, 1)))
+          tooltipText: card.clip(modelData.note, 160)
+          onClicked: card.run(modelData.installed ? ["set", "model", modelData.base] : ["pull", modelData.base])
+        }
+      }
+    }
+
+    // ---- the voice
+    Heading { visible: !!card.info; text: card.words("voice") }
+    Row {
+      visible: !!card.info && card.voices.length > 0
+      spacing: Style.space(6)
+      Button { text: "‹"; bordered: true; enabled: !card.busy; onClicked: card.voiceAt = (card.voiceAt + card.voices.length - 1) % card.voices.length }
+      Line {
+        width: Style.space(190)
+        height: parent.height
+        verticalAlignment: Text.AlignVCenter
+        horizontalAlignment: Text.AlignHCenter
+        text: card.looking ? card.looking.label : ""
+      }
+      Button { text: "›"; bordered: true; enabled: !card.busy; onClicked: card.voiceAt = (card.voiceAt + 1) % card.voices.length }
+      Button { text: card.words("hear"); bordered: true; enabled: !card.busy && !!card.looking; onClicked: card.run(["hear", card.looking.value]) }
+      Button {
+        text: card.looking && card.info && card.looking.value === card.info.voice ? card.words("inUse") : card.words("use")
+        bordered: true
+        enabled: !card.busy && !!card.looking && card.looking.value !== card.info.voice
+        onClicked: card.run(["set", "voice", card.looking.value])
+      }
+    }
+
+    // ---- web research
+    Heading { visible: !!card.info; text: card.words("research") }
+    ButtonGroup {
+      visible: !!card.info
+      enabled: !card.busy
+      options: card.info ? card.info.agents.map(a => ({ value: a.value, label: a.label, tooltip: a.found ? "" : card.words("notInstalled") })) : []
+      value: card.info ? card.info.research : ""
+      onChanged: v => card.run(["set", "research", v])
+    }
+
+    // ---- agent news
+    Item {
+      visible: !!card.info
+      width: column.width
+      height: news.implicitHeight
+      Line {
+        anchors.left: parent.left
+        anchors.right: news.left
+        anchors.verticalCenter: parent.verticalCenter
+        text: card.words("news")
+      }
+      ToggleSwitch {
+        id: news
+        anchors.right: parent.right
+        checked: !!card.info && card.info.news
+        busy: card.busy
+        onToggled: card.run(["set", "news", checked ? "off" : "on"])
+      }
+    }
+
+    // ---- connections, read only
+    Heading { visible: !!card.info; text: card.words("connections") }
+    Repeater {
+      model: card.info ? [{ name: "Google Calendar", on: card.info.calendar, script: "connect-calendar" },
+                          { name: "Gmail", on: card.info.gmail, script: "connect-gmail" }] : []
+      delegate: Item {
+        required property var modelData
+        width: column.width
+        height: Math.max(link.implicitHeight, Style.space(30))
+        Line {
+          anchors.left: parent.left
+          anchors.right: link.left
+          anchors.verticalCenter: parent.verticalCenter
+          text: modelData.name + "  ·  " + (modelData.on ? card.words("connected") : card.words("notConnected"))
+        }
+        Button {
+          id: link
+          anchors.right: parent.right
+          bordered: true
+          text: modelData.on ? card.words("reconnect") : card.words("connect")
+          onClicked: card.terminal(modelData.script)
+        }
+      }
+    }
+
+    Row {
+      spacing: Style.space(8)
+      Button { text: card.words("check"); bordered: true; onClicked: card.terminal("doctor") }
+    }
+
+    Line {
+      visible: text.length > 0
+      width: column.width
+      wrapMode: Text.Wrap
+      elide: Text.ElideNone
+      text: card.status
+      opacity: 0.8
+    }
+  }
+}
