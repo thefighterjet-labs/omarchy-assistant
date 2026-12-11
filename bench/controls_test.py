@@ -35,7 +35,8 @@ check("wifi needs on or off", "on or off" in err(C.prepare, "change_setting", {"
 check("wifi off warns on the pill", C.prepare("change_setting", {"setting": "wifi", "value": "off"})["_show"], "Turn Wi-Fi off (you'll be offline)")
 for want, names, hit in [("wh 1000 xm 5", ["WH-1000XM5", "MX Master"], "WH-1000XM5"), ("jabra", ["AD104 HDMI", "Jabra EVOLVE 20 MS Analog Stereo"], "Jabra EVOLVE 20 MS Analog Stereo"), ("tokio night", ["Nord", "Tokyo Night"], "Tokyo Night"), ("zzz", ["Nord"], None), ("", ["Nord"], None)]:
     check(f"name {want!r}", C.closest(want, names), hit)
-check("quick tools are only volume, brightness and music", sorted(k for k, t in tools.TIER.items() if t == tools.QUICK), ["adjust", "media_control", "play_song"])
+# Run without Allow: harmless and undone in a moment. Opening, counting or clearing notifications is as small as the volume.
+check("quick tools are only volume, brightness, music and notifications", sorted(k for k, t in tools.TIER.items() if t == tools.QUICK), ["adjust", "media_control", "notifications", "play_song"])
 check("every tool has a tier", {s["function"]["name"] for s in tools.SCHEMAS}, set(tools.TIER) )
 # sums
 for e, want in [("2450*18/100", "441"), ("18% * 2450", "441"), ("2,450 * 0.18", "441"), ("1,00,000/4", "25,000"), ("5*1.609344", "8.05"), ("sqrt(144)", "12"), ("2^10", "1,024"), ("0.1+0.2", "0.3"), ("1/3", "0.333"), ("17 % 5", "2"), ("-5+3", "-2")]:

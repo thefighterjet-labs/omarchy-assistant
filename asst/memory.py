@@ -100,7 +100,7 @@ def _log(rows, edge=10):
 
 ACTIONS = {"add_todo": "add the to-do", "edit_todo": "change the to-do", "reschedule_todo": "change the to-do", "complete_todo": "tick off the to-do", "save_note": "write the note", "remember": "remember",
            "set_reminder": "set the reminder", "cancel_reminder": "cancel the reminder", "open_apps": "open", "switch_workspace": "switch to workspace", "web_search": "open a web search for",
-           "ask_agent": "look up", "adjust": "change the", "media_control": "control the music or video:", "change_setting": "change the setting", "open_file": "open the file", "save_screenshot": "save a screenshot", "play_song": "play the song", "lock_screen": "lock the computer"}
+           "ask_agent": "look up", "adjust": "change the", "media_control": "control the music or video:", "change_setting": "change the setting", "open_file": "open the file", "save_screenshot": "save a screenshot", "notifications": "handle the notifications", "play_song": "play the song", "lock_screen": "lock the computer"}
 
 
 def _said(r, c):
@@ -172,7 +172,7 @@ def added(rows, k=30):
             if c["tool"] == "add_todo" and not c.get("failed") and _said(r, c).startswith("Added")][-k:]
 
 
-SMALL = {"media_control", "adjust", "lock_screen", "recall", "what_i_did", "time_and_date"}   # quick commands are not topics
+SMALL = {"media_control", "adjust", "lock_screen", "notifications", "recall", "what_i_did", "time_and_date"}   # quick commands are not topics
 FORGOT = re.compile(r"\b(don't|do not|can't|cannot|can not|couldn't|no|unable to|not able to|only)\b[^.?!]{0,40}\b(memory|memories|remember|recall|history|past conversations?)\b", re.I)
 
 

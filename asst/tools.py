@@ -63,6 +63,9 @@ SCHEMAS = [
          "sent": {"type": "boolean", "description": "true only for mail the user wrote to others"}}, ["how"]),
     _fn("read_clipboard", "Read what the user copied last (the clipboard) and answer about it: sum it up, explain it, translate it.", {"question": {"type": "string"}}),
     _fn("lock_screen", "Lock this computer, so a password is needed to use it again."),
+    _fn("notifications", "This computer's notifications, in Omarchy's notification centre: show opens the list of past notifications on the screen, count says how many "
+        "there are, clear dismisses them all. It never reads them out.",
+        {"do": {"type": "string", "enum": ["show", "count", "clear"]}}, ["do"]),
     _fn("calculate", "Work out a sum or a unit conversion exactly. Use it for every sum, percentage, tip, split or conversion; never for dates and clock times.",
         {"expression": {"type": "string", "description": "Only numbers and + - * / ** ( ) sqrt: 18% of 2450 is 2450*18/100; 5 miles in km is 5*1.609344"},
          "unit": {"type": "string", "description": "Unit of the answer, if any: kilometres, %, ₹"}}, ["expression"]),
@@ -143,13 +146,13 @@ SCHEMAS = [
 TIER = {"see_screen": READ, "list_windows": READ, "list_reminders": READ,
         "time_and_date": READ, "agent_status": READ, "read_agent": READ, "usage_report": READ, "ask_agent": READ, "remember": READ, "recall": READ, "what_i_did": READ,
         "find_note": READ, "list_todos": READ, "save_note": ACT, "add_todo": ACT, "edit_todo": ACT, "reschedule_todo": ACT, "complete_todo": ACT,
-        "adjust": QUICK, "media_control": QUICK, "play_song": QUICK, "weather": READ, "calendar_events": READ, "read_email": READ, "read_clipboard": READ, "lock_screen": ACT, "computer_status": READ, "calculate": READ, "find_file": READ, "read_file": READ, "open_file": ACT, "save_screenshot": ACT, "change_setting": ACT,
+        "adjust": QUICK, "media_control": QUICK, "play_song": QUICK, "weather": READ, "calendar_events": READ, "read_email": READ, "read_clipboard": READ, "lock_screen": ACT, "notifications": QUICK, "computer_status": READ, "calculate": READ, "find_file": READ, "read_file": READ, "open_file": ACT, "save_screenshot": ACT, "change_setting": ACT,
         "switch_workspace": ACT, "open_apps": ACT, "web_search": ACT, "set_reminder": ACT, "cancel_reminder": ACT}
 
 # Works out the exact app, file, device or time before the user is asked, so the pill shows it. Raises ValueError with what to say.
 PREPARE = {**dict.fromkeys(notes.NOTE_TOOLS, notes.prepare), "set_reminder": reminders.prepare, "cancel_reminder": reminders.prepare,
            "open_apps": apps.prepare, "open_file": files.prepare, "change_setting": controls.prepare}
-DIRECT = {"adjust": controls.adjust, "media_control": controls.media, "play_song": music.play, "weather": weather.report, "calendar_events": gcal.report, "read_email": gmail.report, "read_clipboard": clipboard.read, "change_setting": controls.change, "computer_status": pc.status, "calculate": pc.calculate,
+DIRECT = {"notifications": controls.notifications, "adjust": controls.adjust, "media_control": controls.media, "play_song": music.play, "weather": weather.report, "calendar_events": gcal.report, "read_email": gmail.report, "read_clipboard": clipboard.read, "change_setting": controls.change, "computer_status": pc.status, "calculate": pc.calculate,
           "find_file": files.find, "read_file": files.read}
 
 

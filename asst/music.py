@@ -44,7 +44,7 @@ def search(song):
     songs = songs[:7]
     best = songs[min(max(choose(song, [f"{e.get('title')} ({e.get('channel')})" for e in songs]), 0), len(songs) - 1)]
     if resembles(song, f"{best.get('title')} | {best.get('channel')}") < 0.6:
-        raise ValueError(f"I heard {song}, but I can't find a song that sounds like that. Say it with the film or the singer, or type it by clicking the pill")
+        raise ValueError(f"I didn't find a song that fits “{song}”. What would you like to hear? Name a song, a singer, a film, or a kind of music such as lo-fi or jazz")
     return best
 
 

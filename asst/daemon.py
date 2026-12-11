@@ -141,7 +141,7 @@ TEMPLATES = {
     "edit_todo": lambda r, a: f"Changed. It now says: {a['new_text']}" + (f", due {notes._nice(a['due'])}." if a["due"] else ".")
     if r.get("verified") else "I couldn't confirm the to-do was changed.",
     "complete_todo": lambda r, a: "Ticked off." if r.get("verified") else "I couldn't confirm it was ticked off.",
-    "adjust": controls.said_adjust, "media_control": controls.said_media, "play_song": music.said, "lock_screen": lambda r, a: "Locked." if r.get("verified") else "I couldn't confirm it locked.", "change_setting": controls.said_change, "calculate": pc.said_sum, "find_file": files.said_find,
+    "notifications": controls.said_notifications, "adjust": controls.said_adjust, "media_control": controls.said_media, "play_song": music.said, "lock_screen": lambda r, a: "Locked." if r.get("verified") else "I couldn't confirm it locked.", "change_setting": controls.said_change, "calculate": pc.said_sum, "find_file": files.said_find,
     "open_file": lambda r, a: "Opening it.", "save_screenshot": lambda r, a: "Screenshot saved.",
     "web_search": lambda r, a: f"Searching for {a['query']}.",
 }
@@ -413,9 +413,12 @@ class Assistant:
             if not calls and step == 0 and "?" in (m.get("content") or "") and (c := self.meant(heard, th, m["content"])):
                 timing["asked_back"] = m["content"]; calls = [c]; m = {"content": "", "tool_calls": calls}
             named = {c["function"]["name"] for c in calls}
-            if step == 0 and (not calls and "?" in (m.get("content") or "") or calls and named <= {t for t, _ in CHECKS.values()}) and \
+            # Several checks asked for at once ("my brief for today", "any mails, to-dos?") once went to a question back or to the
+            # history. A history search alone is looked at too: recall is dropped when the user's own words ask for the checks.
+            if step == 0 and (not calls and "?" in (m.get("content") or "") or calls and named <= {t for t, _ in CHECKS.values()} | {"recall"}) and \
                     (more := self.checks(heard, th, named, least=2)):  # one thing asked for: the model's own call, or its question, stands
-                timing["added"] = [c["function"]["name"] for c in more]; calls = calls + more; m = {"content": "", "tool_calls": calls}
+                timing["added"] = [c["function"]["name"] for c in more]
+                calls = [c for c in calls if c["function"]["name"] != "recall"] + more; m = {"content": "", "tool_calls": calls}
             if not calls:
                 reply = (m.get("content") or "").strip()
                 if not seen and CLAIMS.search(reply):  # says it did something, but nothing ran
@@ -565,7 +568,8 @@ class Assistant:
         schema = {"type": "object", "properties": {"asks": {"type": "boolean"}, "check": {"type": "array", "items": item}, "day": {"type": "string"}}, "required": ["asks", "check", "day"]}
         try:
             r = json.loads(self._ollama([{"role": "system", "content": "Does the user ask their voice assistant to look something up for them, and what? Reply in JSON. asks: false for a greeting, 'how are you', "
-                                          "small talk, thanks, or a request to change, send, add or control something; true only if they ask about one of these. check: each thing they ask about, by any "
+                                          "small talk, thanks, a request to change, send, add or control something, or a question about what was said, asked or done before (the conversation so far); "
+                                          "true only if they ask about one of these. check: each thing they ask about, by any "
                                           "words ('anything new in my inbox' is mail, 'am I busy' is calendar, 'should I take an umbrella' is weather), with words: the exact words of the user that ask for it. "
                                           "A morning brief, 'catch me up' or 'how does my day look' is brief of the day. day: the day they name for the calendar, exactly as they said it, else empty."},
                                          {"role": "user", "content": text}], tools=None, think=False, schema=schema)["content"])

@@ -147,6 +147,27 @@ def media(a):
     return {"action": do, "status": now[0][1] if now else "Stopped", "title": title, "by": by}
 
 
+def notifications(a):
+    """Omarchy's notification centre. Only the number is read: what notifications say comes from other apps."""
+    count = lambda: int(run(["omarchy", "shell", "notifications", "count"]) or 0)
+    do, n = a.get("do") if a.get("do") in ("show", "count", "clear") else "show", count()
+    if do == "show":
+        run(["omarchy", "shell", "notifications", "showHistory"])
+    if do == "clear":
+        run(["omarchy", "shell", "notifications", "dismissAll"])
+        return {"do": do, "count": n, "left": count()}
+    return {"do": do, "count": n}
+
+
+def said_notifications(r, a):
+    n = r["count"]; many = f"{n} notification{'' if n == 1 else 's'}"
+    if r["do"] == "clear":
+        return "There were no notifications to clear." if not n else f"Cleared {many}." if not r["left"] else f"{r['left']} of {many} are still there."
+    if r["do"] == "count":
+        return "You have no notifications." if not n else f"You have {many}."
+    return "Here are your notifications." if n else "Here's the notification list. It's empty."
+
+
 def said_media(r, a):
     what = r["title"] and r["title"] + (f" by {r['by']}" if r["by"] else ""); on = r["status"] == "Playing"
     if r["action"] == "pause":
