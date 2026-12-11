@@ -106,7 +106,7 @@ Saying "stop telling me about my agents" turns agent news off.
 
 ## Demo
 
-`bin/demo` runs the assistant with made-up mail, calendar, to-dos, notes, files and weather, on an empty workspace, for recording or showing it. Your own assistant pauses meanwhile and comes back with Ctrl+C. Your data isn't read.
+`bin/demo` records a demo: the assistant with made-up mail, calendar, to-dos, notes, files and weather, on an empty workspace, with Omarchy's screen recorder running. Stop the recording with Alt+Print and your own assistant comes back. Your data isn't read. `--no-mic` leaves the microphone out; `--no-record` only runs the demo.
 
 ## Tests
 

@@ -1,21 +1,64 @@
 #!/bin/bash
-# For recording: the assistant with made-up mail, calendar, to-dos, notes, files and history (asst/demo.py), on an empty
-# workspace. Your own assistant pauses meanwhile; Ctrl+C ends the demo and brings it back. Your data is never read.
+# Records a demo: the assistant with made-up mail, calendar, to-dos, notes, files and weather (asst/demo.py), on an empty
+# workspace, with Omarchy's screen recorder running. Stop the recording the usual way (Alt+Print, or the recording mark in
+# the bar) and the demo ends: your own assistant comes back. Your data is never read.
+#   bin/demo              record, with the assistant's voice and your microphone
+#   bin/demo --no-mic     record without the microphone (a Bluetooth headset then stays in its better sound mode)
+#   bin/demo --no-record  only the demo, no recording; Ctrl+C ends it
 cd "$(dirname "$(readlink -f "$0")")/.." || exit 1
 DEMO=${XDG_RUNTIME_DIR:-/tmp}/omarchy-assistant-demo
+LOG=${XDG_RUNTIME_DIR:-/tmp}/omarchy-assistant-demo.log
+REC=(--fullscreen --with-desktop-audio --with-microphone-audio); record=1
+for a in "$@"; do
+  case $a in
+    --no-mic) REC=(--fullscreen --with-desktop-audio) ;;
+    --no-record) record=0 ;;
+    *) echo "Unknown option $a. See the top of this file."; exit 2 ;;
+  esac
+done
+say() { echo "$1"; notify-send -a "Assistant demo" "Assistant demo" "$1" 2>/dev/null; }
+recording() { omarchy capture screenrecording --status >/dev/null 2>&1; }
+
 was=$(systemctl --user is-active omarchy-assistant)
+pid=""
 back() {
+  trap - EXIT INT TERM
+  (( record )) && recording && omarchy capture screenrecording --stop-recording >/dev/null 2>&1
+  [ -n "$pid" ] && kill "$pid" 2>/dev/null && wait "$pid" 2>/dev/null
   [ "$was" = active ] && systemctl --user start omarchy-assistant
-  echo; echo "Demo over. Your own assistant is back."
+  say "Demo over. Your own assistant is back.$( (( record )) && echo " The video is in ${OMARCHY_SCREENRECORD_DIR:-${XDG_VIDEOS_DIR:-$HOME/Videos}}.")"
 }
+
+if (( record )) && recording; then echo "A screen recording is already running. Stop it first (Alt+Print)."; exit 1; fi
 trap back EXIT
+trap 'exit 0' INT TERM
+
+echo "Starting the demo assistant…"
 systemctl --user stop omarchy-assistant
-hyprctl dispatch workspace empty >/dev/null
+ASST_STATE_DIR=$DEMO bin/python -m asst.demo >"$LOG" 2>&1 &
+pid=$!
+for _ in $(seq 1 90); do grep -q "ready in" "$LOG" && break; kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+if ! grep -q "ready in" "$LOG"; then echo "The demo assistant didn't start:"; tail -5 "$LOG"; exit 1; fi
+
+# The lowest workspace with nothing on it. This Hyprland takes its commands in Lua.
+used=$(hyprctl workspaces -j | jq -r '.[] | select(.windows > 0) | .id')
+for n in $(seq 1 10); do grep -qx "$n" <<<"$used" || break; done
+hyprctl dispatch "hl.dsp.focus({ workspace = $n })" >/dev/null
+
 cat <<'TXT'
-Demo running on an empty workspace, with made-up data. Try:
+Things to try:
   "Good morning. Any new emails, to-dos or events?"     "What does the one from Maya say?"
   "What's on my calendar tomorrow?"                     "Add a to-do to book the hotel in Lisbon"
-  "Open my resume"    "What's the weather?"    "Play some lo-fi music"    "What did we talk about?"
-Ctrl+C here to stop.
+  "Find my resume"    "What's the weather?"    "Right-click the pill for settings"    "What did we talk about?"
 TXT
-ASST_STATE_DIR=$DEMO bin/python -m asst.demo
+if (( record )); then
+  sleep 1
+  omarchy capture screenrecording "${REC[@]}" >/dev/null 2>&1 &
+  for _ in $(seq 1 20); do recording && break; sleep 0.5; done
+  if ! recording; then echo "The screen recording didn't start."; exit 1; fi
+  say "Recording workspace $n. Stop with Alt+Print and the demo ends."
+  while recording && kill -0 "$pid" 2>/dev/null; do sleep 1; done
+else
+  say "Demo on workspace $n, not recording. Ctrl+C in the terminal ends it."
+  wait "$pid"
+fi
