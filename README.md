@@ -13,6 +13,13 @@ Made for the Omarchy community. It is young: it is used every day on one machine
 
 It does almost nothing on its own. It installs as an Omarchy shell plugin, draws its pill with the shell's own widgets and theme, adds its key to your Hyprland bindings, and runs its setup in Omarchy's floating terminal. When you ask for something, it uses the `omarchy` command: sound, brightness, Bluetooth, Wi-Fi, themes, night light, screenshots and recording, reminders, locking the screen. So it follows your Omarchy setup instead of replacing it.
 
+The pill and its answers take your theme's colours. The same answer in Tokyo Night and in Catppuccin Latte:
+
+<p>
+<img src="media/theme-tokyo-night.jpg" width="49%" alt="An answer about tomorrow's calendar under the pill, in the dark Tokyo Night theme">
+<img src="media/theme-catppuccin-latte.jpg" width="49%" alt="The same answer in the light Catppuccin Latte theme">
+</p>
+
 The hope is a common plugin: install Omarchy, add this, and you have a local AI assistant from the start. Then use it as a base: try things, change it on your computer, and build what you need. If something would help everyone, send a pull request.
 
 **Something wrong?** [Report a problem](../../issues/new?template=problem.yml) and paste `bin/doctor --json`: it shows your setup without private details.
