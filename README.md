@@ -104,6 +104,10 @@ Saying "stop telling me about my agents" turns agent news off.
 | `systemd/` | The user service |
 | `bench/` | Tests. `*_test.py` need no model; `*_bench.py` and `*_answers.py` ask the real one, with made-up data |
 
+## Demo
+
+`bin/demo` runs the assistant with made-up mail, calendar, to-dos, notes, files and weather, on an empty workspace, for recording or showing it. Your own assistant pauses meanwhile and comes back with Ctrl+C. Your data isn't read.
+
 ## Tests
 
 ```sh

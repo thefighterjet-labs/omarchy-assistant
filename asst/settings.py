@@ -3,6 +3,8 @@ The settings panel writes this file; the assistant reads it when it starts."""
 import json, os
 
 PATH = os.path.expanduser("~/.config/omarchy-assistant/settings.json")
+# Conversations, connections and keys. bin/demo points this at a folder of made-up data.
+STATE = os.environ.get("ASST_STATE_DIR") or os.path.expanduser("~/.local/state/omarchy-assistant")
 DEFAULTS = {
     "model": "gemma4-asst",            # the Ollama model that hears and answers; it must take audio and tools
     "embed_model": "nomic-embed-text", # searches the conversation history

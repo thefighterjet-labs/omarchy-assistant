@@ -22,7 +22,7 @@ from asst.tools import SCHEMAS, TIER, ACT, QUICK, PREPARE, describe, execute  # 
 RUN = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "omarchy-assistant")
 SOCK = os.path.join(RUN, "sock")
 STATE = os.path.join(RUN, "state.json")
-LOG = os.path.expanduser("~/.local/state/omarchy-assistant/turns.jsonl")
+LOG = os.path.join(settings.STATE, "turns.jsonl")
 MODEL = os.environ.get("ASST_MODEL") or settings.get("model")  # gemma4:e4b-it-qat with an 8192-token window: ollama create gemma4-asst -f asst/Modelfile
 VOICE = settings.get("voice")
 MUTE = os.environ.get("ASST_MUTE") == "1"
@@ -30,7 +30,7 @@ TEST = os.environ.get("ASST_TEST") == "1"  # acceptance runs: no background jobs
 CONFIRM_TIMEOUT_S = 30
 NO_MIC = "Connect your headphones first. I only listen through a headphone microphone. You can also click the pill and type."
 MAX_STEPS = 3
-JOBS_LOG = os.path.expanduser("~/.local/state/omarchy-assistant/jobs.jsonl")
+JOBS_LOG = os.path.join(settings.STATE, "jobs.jsonl")
 
 SYSTEM = ("You are a voice assistant on the user's Omarchy (Hyprland) Linux laptop. The user speaks to you; replies are spoken: "
           "short, natural, no markdown. Names you will hear: Claude (Claude Code, a coding agent), Omarchy, Hyprland, herdr. "

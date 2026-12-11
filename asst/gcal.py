@@ -4,7 +4,7 @@ import calendar, datetime as dt, hashlib, json, os, re, threading, time, urllib.
 from zoneinfo import ZoneInfo
 from asst.notes import parse_due
 
-BOX = os.path.expanduser("~/.local/state/omarchy-assistant")
+from asst.settings import STATE as BOX  # noqa: E402
 LINKS = os.path.join(BOX, "calendar-links.json")
 LINK = re.compile(r"https://calendar\.google\.com/calendar/ical/([^/\s?#]+)/private-[0-9a-zA-Z]+/basic\.ics")
 FRESH, BIGGEST = 300, 30_000_000

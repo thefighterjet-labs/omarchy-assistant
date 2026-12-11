@@ -2,7 +2,8 @@
 the time; the date sums are done here, because the model turned "at 9" into nine minutes and "in three days" into six hours."""
 import datetime as dt, json, os, re, subprocess, threading, time
 
-PATH = os.path.expanduser("~/.local/state/omarchy-assistant/reminders.json")
+from asst.settings import STATE  # noqa: E402
+PATH = os.path.join(STATE, "reminders.json")
 REPEAT = {"daily": "every day", "weekdays": "every weekday", "weekly": "every week", "monthly": "every month"}
 LOCK = threading.RLock()
 

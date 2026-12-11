@@ -1,0 +1,21 @@
+#!/bin/bash
+# For recording: the assistant with made-up mail, calendar, to-dos, notes, files and history (asst/demo.py), on an empty
+# workspace. Your own assistant pauses meanwhile; Ctrl+C ends the demo and brings it back. Your data is never read.
+cd "$(dirname "$(readlink -f "$0")")/.." || exit 1
+DEMO=${XDG_RUNTIME_DIR:-/tmp}/omarchy-assistant-demo
+was=$(systemctl --user is-active omarchy-assistant)
+back() {
+  [ "$was" = active ] && systemctl --user start omarchy-assistant
+  echo; echo "Demo over. Your own assistant is back."
+}
+trap back EXIT
+systemctl --user stop omarchy-assistant
+hyprctl dispatch workspace empty >/dev/null
+cat <<'TXT'
+Demo running on an empty workspace, with made-up data. Try:
+  "Good morning. Any new emails, to-dos or events?"     "What does the one from Maya say?"
+  "What's on my calendar tomorrow?"                     "Add a to-do to book the hotel in Lisbon"
+  "Open my resume"    "What's the weather?"    "Play some lo-fi music"    "What did we talk about?"
+Ctrl+C here to stop.
+TXT
+ASST_STATE_DIR=$DEMO bin/python -m asst.demo

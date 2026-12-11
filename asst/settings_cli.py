@@ -10,7 +10,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from asst import models, settings  # noqa: E402
 
-STATE = os.path.expanduser("~/.local/state/omarchy-assistant")
+STATE = settings.STATE
 NEWS = os.path.join(STATE, "agent-news.json")   # the same file the assistant switches when you say "stop telling me about my agents"
 AGENTS = {"claude": "Claude", "codex": "Codex", "local": "Local model", "off": "Off"}
 SAMPLE = "Hi, this is how I sound. Hold Super and Z, and ask me anything."

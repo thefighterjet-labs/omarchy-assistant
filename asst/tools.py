@@ -308,7 +308,7 @@ def _active_ws():
         return None
 
 
-SPEND_LOG = os.path.expanduser("~/.local/state/omarchy-assistant/spend.jsonl")
+SPEND_LOG = os.path.join(__import__("asst.settings", fromlist=["STATE"]).STATE, "spend.jsonl")
 
 
 def spend_this_month():

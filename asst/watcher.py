@@ -5,7 +5,8 @@ from asst import mic
 
 LONG = 30      # seconds: a shorter piece of work finishing is no news
 SETTLE = 4     # it may go on by itself
-SETTING = os.path.expanduser("~/.local/state/omarchy-assistant/agent-news.json")
+from asst.settings import STATE  # noqa: E402
+SETTING = os.path.join(STATE, "agent-news.json")
 NAMES = {"claude-code": "Claude", "codex": "Codex", "pi": "Pi", "agy": "Antigravity", "antigravity": "Antigravity"}
 NEEDS = {"permission": "needs your permission", "question": "has a question for you", "auth": "needs you to sign in"}
 LAST = {}      # the agent last told about, for "what does it say?"

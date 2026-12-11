@@ -14,7 +14,8 @@ import numpy as np
 from asst import settings
 from asst.notes import ZEN
 
-STATE = os.environ.get("ASST_MEMORY_DIR") or os.path.expanduser("~/.local/state/omarchy-assistant/memory")
+from asst import settings as _settings  # noqa: E402
+STATE = os.environ.get("ASST_MEMORY_DIR") or os.path.join(_settings.STATE, "memory")
 ROWS, VECS = os.path.join(STATE, "rows.jsonl"), os.path.join(STATE, "vecs.npy")
 EMBED_MODEL = settings.get("embed_model")
 RECENT_TURNS, RECENT_MIN = 6, 20
