@@ -66,7 +66,9 @@ Optional, read only: `bin/connect-calendar` (Google Calendar) and `bin/connect-g
 
 ## Settings
 
-`~/.config/omarchy-assistant/settings.json`, read when the assistant starts (`systemctl --user restart omarchy-assistant`). Anything left out keeps its default. A settings panel is planned.
+**Right-click the pill** for settings: the model (use one you have, or download a suggested one), the voice (hear it first), web research, agent news, Calendar and Gmail, and a check of this computer. The assistant restarts by itself when a change needs it.
+
+The same settings are in `~/.config/omarchy-assistant/settings.json`, read when the assistant starts. Anything left out keeps its default.
 
 | Setting | Default | |
 |---|---|---|
