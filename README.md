@@ -90,7 +90,7 @@ Saying "stop telling me about my agents" turns agent news off.
 | Folder | What |
 |---|---|
 | `asst/` | The assistant: `daemon.py` (main loop), `tools.py` (actions), `gate.py` (approvals), `memory.py`, `watcher.py` (agent news), `settings.py`, and one file per subject |
-| `pill/` | The bar widget (Quickshell, QML) |
+| `pill/` | The bar widget (Quickshell, QML). It is published as its own repo, omarchy-assistant-pill, which bin/install adds with `omarchy plugin add` |
 | `bin/` | `install`, `uninstall`, `doctor`, `setup`, the start script, command line control, sign-in for Gmail and Calendar |
 | `systemd/` | The user service |
 | `bench/` | Tests. `*_test.py` need no model; `*_bench.py` and `*_answers.py` ask the real one, with made-up data |
