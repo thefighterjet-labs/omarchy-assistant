@@ -6,7 +6,9 @@ D=${XDG_DATA_HOME:-$HOME/.local/share}/omarchy-assistant
 mkdir -p "$D/voice"
 [ -x "$D/venv/bin/python" ] || uv venv --python 3.12 "$D/venv"
 # Exact versions and hashes of every package, so it installs what was tested (requirements.lock).
-uv pip install --python "$D/venv/bin/python" --require-hashes -r "$(dirname "$0")/../requirements.lock"
+# sync removes anything not in the lock; --reinstall --refresh replaces every package, so nothing
+# installed before (by an earlier setup) stays without its hash checked.
+uv pip sync --python "$D/venv/bin/python" --require-hashes --reinstall --refresh "$(dirname "$0")/../requirements.lock"
 get() {
   f="$D/voice/$1"
   [ -f "$f" ] && echo "$2  $f" | sha256sum -c --quiet && return
