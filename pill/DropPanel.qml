@@ -125,6 +125,7 @@ PanelWindow {
   readonly property real travel: rest.y + rest.height - barEdge
   Item {
     id: cut
+    z: 1   // above the click catcher below, which comes later in this file: the buttons inside must get their clicks
     y: root.shapeMoves || root.motion !== "slide" ? 0 : root.barEdge
     width: root.width; height: root.height - y
     clip: y > 0
