@@ -3,10 +3,10 @@ import qs.Commons
 import ".."
 
 // Liquid: the pill, a neck and the panel as one outline, so the answer melts down out of the pill (DropShape).
-// With the bar at the side or bottom there is no neck: the panel fades in where it rests.
-// Every skin takes the same inputs and gives the same outputs: see Template.qml.
+// Its shape is its motion, so it moves itself and the Motion setting doesn't apply. With the bar at the side or bottom
+// there is no neck: the panel fades in where it rests. See Template.qml for what a shape is given and gives back.
 Item {
-  id: skin
+  id: shape
 
   // ---- set by the panel
   property bool open: false
@@ -20,9 +20,9 @@ Item {
   property color stroke: "transparent"
   property real strokeWidth: 1
   property real radius: 18
-  property var borderSpec: null
 
   // ---- read by the panel
+  readonly property bool ownsMotion: true
   property real progress: open ? 1 : 0
   Behavior on progress {
     id: flowing
@@ -34,25 +34,25 @@ Item {
 
   DropShape {
     anchors.fill: parent
-    visible: skin.joined
-    flow: skin.progress
-    pill: skin.pill
-    panel: skin.panel
-    radius: skin.radius
-    breath: skin.speaking ? Math.sin(skin.beat) : 0
-    fill: skin.fill
-    stroke: skin.stroke
-    strokeWidth: skin.strokeWidth
-    opacity: Math.min(1, skin.progress * 12)   // the pill fills with the panel's colour before anything drops
+    visible: shape.joined
+    flow: shape.progress
+    pill: shape.pill
+    panel: shape.panel
+    radius: shape.radius
+    breath: shape.speaking ? Math.sin(shape.beat) : 0
+    fill: shape.fill
+    stroke: shape.stroke
+    strokeWidth: shape.strokeWidth
+    opacity: Math.min(1, shape.progress * 12)   // the pill fills with the panel's colour before anything drops
   }
 
   G2Surface {
-    visible: !skin.joined
-    x: skin.panel.x; y: skin.panel.y; width: skin.panel.width; height: skin.panel.height
-    radius: skin.radius
-    fill: skin.fill
-    stroke: skin.stroke
-    strokeWidth: skin.strokeWidth
-    opacity: skin.progress
+    visible: !shape.joined
+    x: shape.panel.x; y: shape.panel.y; width: shape.panel.width; height: shape.panel.height
+    radius: shape.radius
+    fill: shape.fill
+    stroke: shape.stroke
+    strokeWidth: shape.strokeWidth
+    opacity: shape.progress
   }
 }

@@ -22,32 +22,38 @@ BarWidget {
   readonly property string ctl: own("bin/asst-ctl")
   readonly property string folder: own("").replace(/\/$/, "")
 
-  // How the panels under the pill are drawn: the skin chosen under Settings > Look (asst/settings.py SKINS), or one of the
-  // user's own in ~/.config/omarchy-assistant/skins/. Only a plain name is taken, so nothing outside that folder is loaded.
-  property string skinName: "liquid"
-  readonly property var builtInSkins: ({ liquid: "Liquid", omarchy: "Omarchy", slide: "Slide", pop: "Pop" })
-  readonly property url skinUrl: builtInSkins[skinName] ? Qt.resolvedUrl("skins/" + builtInSkins[skinName] + ".qml")
-    : "file://" + home + "/.config/omarchy-assistant/skins/" + encodeURIComponent(skinName) + ".qml?v=" + skinEdits
-  property int skinEdits: 0   // a saved change to the user's own skin loads it again (a new address skips the engine's cache)
-  FileView {
-    path: root.builtInSkins[root.skinName] ? "" : root.home + "/.config/omarchy-assistant/skins/" + root.skinName + ".qml"
-    watchChanges: true
-    printErrors: false
-    onFileChanged: skinSaved.restart()
+  // How the panels under the pill are drawn and move: the shape and motion chosen under Settings > Look (asst/settings.py),
+  // or one of the user's own shapes in ~/.config/omarchy-assistant/shapes/. Only a plain name is taken, so nothing outside
+  // that folder is loaded.
+  property string shapeName: "liquid"
+  property string motionName: "fade"
+  readonly property var builtInShapes: ({ liquid: "Liquid", omarchy: "Omarchy", card: "Card", notch: "Notch", glow: "Glow" })
+  readonly property string ownShapes: home + "/.config/omarchy-assistant/shapes/"
+  readonly property url shapeUrl: builtInShapes[shapeName] ? Qt.resolvedUrl("shapes/" + builtInShapes[shapeName] + ".qml")
+    : "file://" + ownShapes + encodeURIComponent(shapeName) + ".qml?v=" + shapeEdits
+  property int shapeEdits: 0   // a saved change to the user's own shape loads it again (a new address skips the engine's cache)
+  function useLook(d) {
+    shapeName = typeof d.shape === "string" && /^[A-Za-z0-9][A-Za-z0-9 _-]{0,40}$/.test(d.shape) ? d.shape : "liquid"
+    motionName = ["fade", "slide", "pop"].indexOf(d.motion) >= 0 ? d.motion : "fade"
   }
-  Timer { id: skinSaved; interval: 400; onTriggered: root.skinEdits++ }   // an editor's save comes in parts: load it once it is whole
-  function useSkin(name) { skinName = typeof name === "string" && /^[A-Za-z0-9][A-Za-z0-9 _-]{0,40}$/.test(name) ? name : "liquid" }
   FileView {
     path: root.home + "/.config/omarchy-assistant/settings.json"
     watchChanges: true
     printErrors: false
-    onLoaded: { try { root.useSkin(JSON.parse(text()).skin || "liquid") } catch (e) { root.useSkin("liquid") } }
-    onLoadFailed: root.useSkin("liquid")
+    onLoaded: { try { root.useLook(JSON.parse(text())) } catch (e) { root.useLook({}) } }
+    onLoadFailed: root.useLook({})
     onFileChanged: reload()
   }
-  Connections {   // the file is replaced, not written in place, so take the card's fresh reading too
+  FileView {
+    path: root.builtInShapes[root.shapeName] ? "" : root.ownShapes + root.shapeName + ".qml"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: shapeSaved.restart()
+  }
+  Timer { id: shapeSaved; interval: 400; onTriggered: root.shapeEdits++ }   // an editor's save comes in parts: load it once it is whole
+  Connections {   // the settings file is replaced, not written in place, so take the card's fresh reading too
     target: settingsCard
-    function onInfoChanged() { if (settingsCard.info) root.useSkin(settingsCard.info.skin) }
+    function onInfoChanged() { if (settingsCard.info) root.useLook(settingsCard.info) }
   }
 
   // Right-click: the settings card. An answer, a question or the emails take its place.
@@ -89,15 +95,15 @@ BarWidget {
   function closeBox() { boxAct("closed", ""); boxToken = "" }
   readonly property bool canType: (phase === "idle" || phase === "working" || phase === "error") && !send.running
   readonly property bool popupOpen: question !== null || phase === "error" || detail.length > 0 && phase === "speaking" || previewing
-  // Settings > Look > Preview: a made-up answer, to see the skin, for a few seconds or until a click. Nothing is asked.
+  // Settings > Look > Preview: a made-up answer, to see the look, for a few seconds or until a click. Nothing is asked.
   property bool previewing: false
   Timer { id: previewEnd; interval: 6000; onTriggered: root.previewing = false }
-  function previewSkin() { settingsOpen = false; previewing = true; previewEnd.restart() }
+  function previewLook() { settingsOpen = false; previewing = true; previewEnd.restart() }
 
   // What the panel says. Kept while it flows back into the pill, when the question or answer itself is already gone.
   property var shown: ({ text: "", more: "", asks: false })
   function hold() {
-    if (popupOpen && previewing && question === null && phase !== "error" && phase !== "speaking") { shown = { text: strings.t("skinPreviewText"), more: "", asks: false }; return }
+    if (popupOpen && previewing && question === null && phase !== "error" && phase !== "speaking") { shown = { text: strings.t("lookPreviewText"), more: "", asks: false }; return }
     if (popupOpen) shown = { text: question ? clip(question.action, 600) : detail,   // not `action`: that may still be the old one at this moment
                                more: question ? clip(question.detail, 240) : "", asks: question !== null }
   }
@@ -264,7 +270,7 @@ BarWidget {
     target: root.moduleName
     function type(): void { root.toggleTyping() }
     function settings(): void { root.toggleSettings() }
-    function preview(): void { root.previewSkin() }   // shows a made-up answer with the chosen skin
+    function preview(): void { root.previewLook() }   // shows a made-up answer with the chosen shape and motion
   }
 
   // One clock for every mark, running only while something moves. With animations
@@ -311,7 +317,7 @@ BarWidget {
     fontFamily: button.fontFamily
     fontSize: button.fontSize
     labelled: !button.vertical
-    opacity: drop.coversPill || typeDrop.coversPill || mailDrop.coversPill || settingsDrop.coversPill ? 0 : 1   // a skin that covers it draws it again, on top
+    opacity: drop.coversPill || typeDrop.coversPill || mailDrop.coversPill || settingsDrop.coversPill ? 0 : 1   // a shape that covers it draws it again, on top
   }
 
   // Typing has a drop of its own that takes the keyboard. The one for answers and approvals below never does.
@@ -319,7 +325,8 @@ BarWidget {
     id: typeDrop
     pill: capsule
     bar: root.bar
-    skin: root.skinUrl
+    shape: root.shapeUrl
+    motion: root.motionName
     open: root.typing
     keyboardFor: input
     contentHeight: input.implicitHeight
@@ -361,7 +368,8 @@ BarWidget {
     id: mailDrop
     pill: capsule
     bar: root.bar
-    skin: root.skinUrl
+    shape: root.shapeUrl
+    motion: root.motionName
     open: root.boxOpen
     speaking: root.phase === "speaking"
     keyboardFor: mailBox
@@ -393,7 +401,8 @@ BarWidget {
     id: drop
     pill: capsule
     bar: root.bar
-    skin: root.skinUrl
+    shape: root.shapeUrl
+    motion: root.motionName
     open: root.popupOpen
     speaking: root.phase === "speaking"
     contentHeight: column.implicitHeight
@@ -445,7 +454,8 @@ BarWidget {
     id: settingsDrop
     pill: capsule
     bar: root.bar
-    skin: root.skinUrl
+    shape: root.shapeUrl
+    motion: root.motionName
     open: root.settingsOpen
     keyboardFor: settingsCard
     contentWidth: Style.space(480)
@@ -466,7 +476,7 @@ BarWidget {
       folder: root.folder
       words: key => strings.t(key)
       onClosed: root.settingsOpen = false
-      onPreview: root.previewSkin()
+      onPreview: root.previewLook()
     }
   }
 }

@@ -21,26 +21,28 @@ DEFAULTS = {
     "research": "claude",              # claude, codex, local or off: who does web research in the background
     "speak_up": True,                  # may it speak on its own (reminders, finished research, agent news)? asst/attention.py
     "per_hour": 3,                     # agent news said aloud per hour at most; the rest wait for the summary
-    "skin": "liquid",                  # how the answer panel is drawn: a built-in skin, or the name of one in SKIN_DIR
+    "shape": "liquid",                 # how the answer panel is drawn: a built-in shape, or the name of one in SHAPE_DIR
+    "motion": "fade",                  # how it comes and goes: MOTIONS (Liquid moves itself)
     "features": {},                    # {feature: false} switches one off; see asst/features.py. Missing means on
 }
 CHOICES = {"brain": ("local", "claude", "codex"), "brain_model": ("haiku", "sonnet", "opus"), "research": ("claude", "codex", "local", "off"), "language": ("en-us", "en-gb", "es", "fr-fr", "hi", "it", "pt-br", "cmn")}
 
-# Skins draw the answer panel (pill/skins/). The user's own are QML files in SKIN_DIR: code that runs in the shell, so only this folder
-# on their computer is ever loaded, and only a plain file name is taken.
-SKINS = {"liquid": "Liquid", "omarchy": "Omarchy", "slide": "Slide", "pop": "Pop"}
-SKIN_DIR = os.path.join(os.path.dirname(PATH), "skins")
-SKIN_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 _-]{0,40}")
+# Shapes draw the answer panel (pill/shapes/); a motion brings it in and out. The user's own shapes are QML files in SHAPE_DIR:
+# code that runs in the shell, so only this folder on their computer is ever loaded, and only a plain file name is taken.
+SHAPES = {"liquid": "Liquid", "omarchy": "Omarchy", "card": "Card", "notch": "Notch", "glow": "Glow"}
+MOTIONS = {"fade": "Fade", "slide": "Slide", "pop": "Pop"}
+SHAPE_DIR = os.path.join(os.path.dirname(PATH), "shapes")
+SHAPE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 _-]{0,40}")
 
 
-def own_skins():
-    """The user's own skins, by name: SKIN_DIR/<name>.qml. A built-in name wins."""
+def own_shapes():
+    """The user's own shapes, by name: SHAPE_DIR/<name>.qml. A built-in name wins."""
     try:
-        files = os.listdir(SKIN_DIR)
+        files = os.listdir(SHAPE_DIR)
     except OSError:
         return []
-    return sorted((f[:-4] for f in files if f.endswith(".qml") and SKIN_NAME.fullmatch(f[:-4]) and f[:-4].lower() not in SKINS
-                   and os.path.isfile(os.path.join(SKIN_DIR, f))), key=str.lower)
+    return sorted((f[:-4] for f in files if f.endswith(".qml") and SHAPE_NAME.fullmatch(f[:-4]) and f[:-4].lower() not in SHAPES
+                   and os.path.isfile(os.path.join(SHAPE_DIR, f))), key=str.lower)
 
 
 def load():
@@ -60,8 +62,10 @@ def load():
     out["screen_cloud"] = mine.get("screen_cloud", True) is not False
     n = mine.get("per_hour")
     out["per_hour"] = n if isinstance(n, int) and not isinstance(n, bool) and 0 <= n <= 20 else DEFAULTS["per_hour"]
-    if out["skin"] not in SKINS and out["skin"] not in own_skins():
-        out["skin"] = DEFAULTS["skin"]
+    if out["shape"] not in SHAPES and out["shape"] not in own_shapes():
+        out["shape"] = DEFAULTS["shape"]
+    if out["motion"] not in MOTIONS:
+        out["motion"] = DEFAULTS["motion"]
     for k, ok in CHOICES.items():
         if out[k] not in ok:
             out[k] = DEFAULTS[k]
