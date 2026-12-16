@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import Quickshell.Wayland
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -209,6 +210,22 @@ BarWidget {
     id: send
     onExited: function(code) { if (code !== 0) { root.detail = strings.t("offline"); root.phase = "error" } }
   }
+
+  // Whether you are typing or using the mouse, for the assistant's speaking up (asst/attention.py): it waits for a pause.
+  // Only the change is sent, a few times a minute at most; nothing about what was typed.
+  IdleMonitor {
+    id: still
+    timeout: 3
+    respectInhibitors: false
+    onIsIdleChanged: root.tellInput()
+  }
+  property string inputSent: ""
+  function tellInput() {
+    const now = still.isIdle ? "still" : "active"
+    if (now === inputSent || tellingInput.running) return
+    inputSent = now; tellingInput.command = [root.ctl, "input", now]; tellingInput.running = true
+  }
+  Process { id: tellingInput; onExited: root.tellInput() }   // a change while the last one was being sent goes next
 
   IpcHandler {
     target: root.moduleName

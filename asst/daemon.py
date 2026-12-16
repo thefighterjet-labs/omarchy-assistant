@@ -62,6 +62,7 @@ MAX_CALLS = 5  # "any mail, to-dos, events?" is three; each action that changes 
 CHECKS = {"mail": ("read_email", {"how": "tell"}), "to-dos": ("list_todos", {}), "calendar": ("calendar_events", {}), "reminders": ("list_reminders", {}), "weather": ("weather", {})}
 MAIL_ALOUD = "If they ask what is new, name who each personal mail is from and what it is about. Only if they ask you to read a mail out, say its whole message in up to ten sentences, without signature, address and legal text. "
 attention.LOG = os.path.join(settings.STATE, "attention.jsonl")  # every decision to speak up or not, with its reason
+attention.KEPT = os.path.join(settings.STATE, "attention-kept.json")  # what waits for the next summary
 ESC_S = 0.6  # two Esc presses this close together stop the assistant
 MAX_REC_S = 120  # the microphone never stays open longer than this, whatever happens to the key
 
@@ -1065,6 +1066,14 @@ def serve():
         threading.Thread(target=reminders.watch, args=(a.say_reminder,), daemon=True).start()
         if features.on("agents", FEATURES):
             threading.Thread(target=watcher.watch, args=(a.say_news,), daemon=True).start()
+        def summaries():   # what was kept, said in one go once it may speak
+            while True:
+                try:
+                    a.attention.summarise()
+                except Exception as e:
+                    print(f"summary: {e}", flush=True)
+                time.sleep(5)
+        threading.Thread(target=summaries, daemon=True).start()
     print(f"ready in {a.load_ms} ms on {SOCK}", flush=True)
     while True:
         c, _ = s.accept()
@@ -1075,6 +1084,10 @@ def serve():
             a.gate.refuse(); c.sendall(b"ok\n"); c.close(); continue
         if cmd == "esc":   # every Esc on the desktop comes here: answered at once, never in a thread
             c.sendall((a.esc() + "\n").encode()); c.close(); continue
+        if cmd == "attention":   # for checking: is the user active, and what waits for the summary (how many, of which kinds)
+            c.sendall((json.dumps({"active": a.attention.active(), "reports": a.attention.reports, "kept": [k["kind"] for k in a.attention.kept]}) + "\n").encode()); c.close(); continue
+        if cmd == "input" and arg in ("active", "still"):   # from the pill: the keyboard and mouse
+            a.attention.input(arg == "active"); c.sendall(b"ok\n"); c.close(); continue
         if cmd == "quit":
             c.sendall(b"bye\n"); c.close(); break
         def work(c=c, cmd=cmd, arg=arg):

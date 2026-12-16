@@ -19,6 +19,7 @@ Item {
   property bool busy: change.running
   property int voiceAt: 0                 // the voice being looked at; saved only with Use
   property string tab: "voice"            // which part of the settings is open
+  property string group: "screen"         // which group of features the Features tab shows
   property real pitchAt: 0                // the pitch being tried, in semitones; saved only with Use
   property real speedAt: 1                // and so on: none of these is saved before Use
   property int blendAt: -1                // a second voice mixed in, or -1 for none
@@ -233,13 +234,18 @@ Item {
 
     // ---- features: one switch each, by group
     Line { visible: card.at("features"); width: column.width; wrapMode: Text.Wrap; elide: Text.ElideNone; opacity: 0.7; text: card.words("featuresNote") }
+    ButtonGroup {
+      visible: card.at("features")
+      options: card.groups.map(g => ({ value: g, label: card.words("group" + g.charAt(0).toUpperCase() + g.slice(1)) }))
+      value: card.group
+      onChanged: v => card.group = v
+    }
     Repeater {
-      model: card.at("features") ? card.groups : []
+      model: card.at("features") ? [card.group] : []
       delegate: Column {
         required property string modelData
         width: column.width
         spacing: Style.space(4)
-        Heading { text: card.words("group" + modelData.charAt(0).toUpperCase() + modelData.slice(1)) }
         Grid {
           columns: 2
           columnSpacing: Style.space(16)
@@ -270,9 +276,9 @@ Item {
         }
       }
     }
-    Line { visible: card.at("features") && card.flag("research"); text: card.words("researchBy") }
+    Line { visible: card.at("features") && card.group === "agents" && card.flag("research"); text: card.words("researchBy") }
     ButtonGroup {
-      visible: card.at("features") && card.flag("research")
+      visible: card.at("features") && card.group === "agents" && card.flag("research")
       enabled: !card.busy
       options: card.info ? card.info.agents.map(a => ({ value: a.value, label: a.label, tooltip: a.found ? "" : card.words("notInstalled") })) : []
       value: card.info ? card.info.research : ""
@@ -294,18 +300,6 @@ Item {
       }
     }
     Line { visible: card.at("speaking") && card.info.speakUp; width: column.width; wrapMode: Text.Wrap; elide: Text.ElideNone; opacity: 0.7; text: card.words("speakUpNote") }
-    Row {
-      visible: card.at("speaking") && card.info.speakUp
-      spacing: Style.space(6)
-      RowLabel { width: Style.space(120); text: card.words("quietFrom") }
-      Step { text: "−"; enabled: !card.busy; onClicked: card.run(["set", "quiet", String((card.info.quietFrom + 23) % 24), String(card.info.quietTo)]) }
-      Middle { width: Style.space(50); text: card.info ? card.info.quietFrom + ":00" : "" }
-      Step { text: "+"; enabled: !card.busy; onClicked: card.run(["set", "quiet", String((card.info.quietFrom + 1) % 24), String(card.info.quietTo)]) }
-      Middle { width: Style.space(30); text: card.words("to") }
-      Step { text: "−"; enabled: !card.busy; onClicked: card.run(["set", "quiet", String(card.info.quietFrom), String((card.info.quietTo + 23) % 24)]) }
-      Middle { width: Style.space(50); text: card.info ? card.info.quietTo + ":00" : "" }
-      Step { text: "+"; enabled: !card.busy; onClicked: card.run(["set", "quiet", String(card.info.quietFrom), String((card.info.quietTo + 1) % 24)]) }
-    }
     Row {
       visible: card.at("speaking") && card.info.speakUp
       spacing: Style.space(6)

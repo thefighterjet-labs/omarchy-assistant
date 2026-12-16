@@ -52,10 +52,10 @@
   "tabConnections": "Connections",
   "featuresNote": "Switch off anything you don't want the assistant to do. It restarts after each change.",
   "groupScreen": "Screen",
-  "groupComputer": "This computer",
+  "groupComputer": "Computer",
   "groupEveryday": "Everyday",
   "groupAccounts": "Accounts",
-  "groupYou": "About you",
+  "groupYou": "You",
   "groupAgents": "Agents",
   "researchBy": "Research done by",
   "language": "Language",
@@ -65,9 +65,7 @@
   "blend": "Blend",
   "blendNone": "No blend",
   "speakUp": "Speak up on its own",
-  "speakUpNote": "Reminders, finished research and coding-agent news are said aloud, but only with headphones on, never while you talk to it, are in a call or watch something full screen, and not in quiet hours (reminders still are). Everything also comes as a notification.",
-  "quietFrom": "Quiet hours",
-  "to": "to",
+  "speakUpNote": "Reminders, finished research and coding-agent news are said aloud with headphones on, at a pause: not while you talk to it, type or use the mouse, are in a call, or watch something full screen. Without headphones, or with Do Not Disturb on, they are kept and said as one summary later. Everything also comes as a notification.",
   "perHour": "News per hour",
   "tabSpeaking": "Speaking up"
 }
