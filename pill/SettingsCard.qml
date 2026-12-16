@@ -67,6 +67,7 @@ Item {
 
   function refresh() { show.running = true }
   function at(t) { return !!info && tab === t }
+  onTabChanged: scroller.contentY = 0
   function flag(id) { const f = info ? info.features.find(x => x.id === id) : null; return !f || f.on }
   function run(args) {
     if (change.running) return
@@ -172,11 +173,21 @@ Item {
       }
     }
 
-    Rectangle { width: 1; height: Math.max(nav.height, column.height); color: card.line }
+    Rectangle { width: 1; height: Math.max(nav.height, side.height); color: card.line }
 
     Column {
-      id: column
+      id: side
       width: layout.width - nav.width - 1 - 2 * layout.spacing
+      spacing: Style.space(10)
+      Flickable {   // a long page (features) scrolls; the status line below stays in view
+        id: scroller
+        width: side.width
+        height: Math.min(column.implicitHeight, Style.space(560))
+        contentWidth: width; contentHeight: column.implicitHeight
+        clip: true; boundsBehavior: Flickable.StopAtBounds; interactive: contentHeight > height
+    Column {
+      id: column
+      width: side.width
       spacing: Style.space(10)
 
       Line { visible: !card.info; text: card.words("loading"); opacity: 0.7 }
@@ -537,9 +548,11 @@ Item {
       Button { text: card.words("check"); bordered: true; onClicked: card.terminal("doctor") }
     }
 
+    }
+      }
     Line {
       visible: text.length > 0
-      width: column.width
+      width: side.width
       wrapMode: Text.Wrap
       elide: Text.ElideNone
       text: card.status

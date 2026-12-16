@@ -29,6 +29,7 @@ CFG = settings.load()
 PITCH, SPEED, LANGUAGE = CFG["pitch"], CFG["speed"], CFG["language"]
 FEATURES = settings.get("features")  # switched-off features: their tools are neither offered nor run
 OFFERED = features.schemas(SCHEMAS, FEATURES)
+STOP = re.compile(r"(?i)(no[,.!]?\s*)?(just\s+|please\s+)?(stop|stop it|stop talking|cancel( that)?|never ?mind|forget it|be quiet|quiet|shut up|that's all|nothing)(\s+please)?[.!]*")
 BRAIN, BRAIN_MODEL, SCREEN_CLOUD = CFG["brain"], CFG["brain_model"], CFG["screen_cloud"]   # asst/brain.py
 TELUGU = CFG["telugu"]   # answer in Telugu when spoken to in Telugu
 TELUGU_RULE = (" If the user speaks Telugu, also Telugu written in English letters or mixed with English, reply in Telugu, in Telugu script only: "
@@ -471,7 +472,9 @@ class Assistant:
         tainted = False  # text from other apps is in this conversation: no more tools
         seen, reply, parts = set(), "", []  # parts: what each action that ran says for itself
         tl = time.perf_counter()
-        for step in range(MAX_STEPS):
+        if STOP.fullmatch(str(heard.get("text") or "").strip()):   # "no, just stop": the small model once answered that with its own instructions
+            reply = timing["quick"] = "Okay."
+        for step in range(0 if reply else MAX_STEPS):
             m = step == 0 and self.about_box(heard, th) or self._chat(msgs, tools=not tainted)
             calls = m.get("tool_calls") or []
             if not calls and step == 0 and "?" in (m.get("content") or "") and (c := self.meant(heard, th, m["content"])):
@@ -535,7 +538,7 @@ class Assistant:
                     break  # nobody is at the pill: don't ask the next question too
             if not unsaid:
                 break
-        if BRAIN != "local" and not seen and not parts and reply and not tainted and not timing.get("asked_back") and not self.old() \
+        if BRAIN != "local" and not seen and not parts and reply and not tainted and not timing.get("asked_back") and not timing.get("quick") and not self.old() \
                 and (better := self.cloud_answer(heard.get("text") or (content if isinstance(content, str) else ""), timing)):
             reply = better   # no tool was needed: the cloud model words the answer; the local one stands if anything fails
         timing["show"] = show([*dict.fromkeys(parts), reply])

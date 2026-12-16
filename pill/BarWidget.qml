@@ -268,6 +268,7 @@ BarWidget {
     target: root.moduleName
     function type(): void { root.toggleTyping() }
     function settings(): void { root.toggleSettings() }
+    function settingsAt(tab: string): void { settingsCard.tab = tab; if (!root.settingsOpen) root.toggleSettings() }   // open settings on one part, such as look
     function preview(): void { root.previewLook() }   // shows a made-up answer with the chosen shape
   }
 
