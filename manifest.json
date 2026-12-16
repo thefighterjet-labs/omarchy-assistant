@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "thefighterjet.assistant",
   "name": "Local Voice Assistant",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "author": "thefighterjet",
   "license": "PolyForm-Strict-1.0.0",
   "description": "Hold Super+Z and talk. A voice assistant that runs on your own GPU: mail and calendar (read only), to-dos, music, settings, and Allow before any action.",

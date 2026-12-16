@@ -1,7 +1,8 @@
 # omarchy-assistant
 
 A personal voice assistant for [Omarchy](https://omarchy.org) (Hyprland). Hold **Super+Z** and talk, or click the pill in the bar and type.
-It thinks on your own computer; Claude is used only for web research, and only while your plan has room.
+It thinks on your own computer. Claude or Codex, through your own subscription and never a paid API, are used only if you choose:
+for web research while your plan has room, and, if you switch it on, to word answers that need no tool, with your personal details taken out first.
 
 ![The assistant reading made-up emails, asking before it adds a to-do, then listing the to-dos](media/demo.gif)
 
@@ -33,6 +34,10 @@ The hope is a common plugin: install Omarchy, add this, and you have a local AI 
 - Web research in the background, spoken when it is ready
 - Tells you when a coding agent in Herdr finishes or needs you
 - Remembers conversations: "which songs did I ask for today?", "what did we talk about?"
+- 54 voices in eight languages, with pitch, speed and a blend of two voices; hear one before you pick it
+- Telugu: speak Telugu, or Telugu in English letters, and it answers in Telugu script; `bin/add-telugu-voice` adds a Telugu voice to read it
+- Speaks up on its own (reminders, finished research, agent news) only at a pause in your work; the rest waits for a short summary
+- **Esc Esc** stops whatever it is saying or doing
 
 Asked about new mail, it answers aloud and shows the answer under the pill:
 
@@ -89,7 +94,16 @@ Optional, read only: `bin/connect-calendar` (Google Calendar) and `bin/connect-g
 
 ## Settings
 
-**Right-click the pill** for settings: the model (use one you have, or download a suggested one), the voice (hear it first), web research, agent news, Calendar and Gmail, and a check of this computer. The assistant restarts by itself when a change needs it.
+**Right-click the pill** for settings, in six parts down the side:
+
+- **Voice:** language, voice, pitch, speed and a blend of two voices; **Hear it** before you use it, and Telugu answers on or off
+- **Model:** the local model (use one you have, or download a suggested one), web research, and who words plain answers: the local model, Claude or Codex
+- **Features:** a switch for every feature; a switched-off one is neither offered to the model nor run
+- **Speaking up:** whether it may speak on its own, and how much agent news per hour
+- **Look:** the shape of the panels under the pill
+- **Connections:** Calendar and Gmail, and a check of this computer
+
+Drop-downs filter as you type. The assistant restarts by itself when a change needs it.
 
 The same settings are in `~/.config/omarchy-assistant/settings.json`, read when the assistant starts. Anything left out keeps its default.
 
@@ -99,6 +113,16 @@ The same settings are in `~/.config/omarchy-assistant/settings.json`, read when 
 | `embed_model` | `nomic-embed-text` | Searches the conversation history |
 | `voice` | `am_michael` | A [Kokoro voice](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) |
 | `research` | `claude` | Who does web research: `claude` (web tools only, while your plan has room), `codex` (read only, untested), `local` or `off` |
+| `language` | `en-us` | The language replies are read in: `en-us`, `en-gb`, `es`, `fr-fr`, `hi`, `it`, `pt-br`, `cmn` |
+| `pitch`, `speed` | `0`, `1.0` | Semitones up or down; 0.7 to 1.5 times the voice's own speed |
+| `blend`, `blend_mix` | none, `0` | A second voice mixed into the first, and how much of it (up to 0.9) |
+| `telugu` | `true` | Answer in Telugu when spoken to in Telugu |
+| `brain` | `local` | Who words answers that need no tool: `local`, or `claude` or `codex` through your subscription |
+| `brain_model` | `haiku` | The Claude model for that: `haiku`, `sonnet` or `opus` |
+| `screen_cloud` | `true` | The local model takes names, places and other personal details out, and secrets are always removed, before anything goes to Claude or Codex |
+| `speak_up`, `per_hour` | `true`, `3` | May it speak on its own; agent news said aloud per hour at most |
+| `shape` | `liquid` | How the panels are drawn: `liquid`, `omarchy`, or one of your own |
+| `features` | all on | `{"music": false}` switches one off |
 
 Saying "stop telling me about my agents" turns agent news off.
 
@@ -117,7 +141,8 @@ in the shell: the assistant loads them only from that folder, so use only shapes
 
 - Your voice goes to Superwhisper, in Offline mode only, and to the local model. It never leaves the computer; the assistant refuses to work if Superwhisper is set to a cloud mode.
 - Conversations are kept in `~/.local/state/omarchy-assistant` and in a daily ZenNotes note. Email text is never stored.
-- Web research is the only thing that goes out: the question goes to Claude or Codex if you chose one. Turn it off with `"research": "off"`.
+- Web research goes out: the question goes to Claude or Codex if you chose one, after the same screening. Turn it off with `"research": "off"`.
+- With `brain` set to Claude or Codex, questions that need no tool go to it too. The local model first swaps names, places and other personal details for placeholders such as `[name 1]` and puts them back in the answer, and passwords, keys and card numbers are always removed. Questions about your mail, calendar, to-dos and files are answered on your computer. `brain` is `local` unless you change it.
 - Calendar and Gmail are read only, with your own keys, kept in `~/.local/state/omarchy-assistant` and never shown.
 
 ## Tested and untested
@@ -126,7 +151,8 @@ in the shell: the assistant loads them only from that folder, so use only shapes
 |---|---|
 | Tested daily | Omarchy with Hyprland 0.57, RTX 4070 Ti 12 GB, Gemma 4 E4B, Sony WH-1000XM5 headset (a Jabra Evolve 20 once), English |
 | Tested by GitHub on every change | The tests in `bench/*_test.py`: keys, approvals, email layout, reminders, calendar, agent news, headset music |
-| Untested | Other graphics cards, Gemma 4 E2B or other models, Codex research, other languages |
+| Tested on the author's machine | Telugu, spoken and typed, with the Telugu voice; Claude as the brain and for research |
+| Untested | Other graphics cards, Gemma 4 E2B or other models, Codex (research and brain), languages other than English and Telugu |
 
 ## Parts
 
