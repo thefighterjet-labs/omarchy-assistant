@@ -213,6 +213,7 @@ PanelWindow {
 
   Item {
     visible: root.coversPill
+    z: 2   // over the shape, which fills the pill with the panel's colour
     x: root.spot.x; y: root.spot.y; width: root.spot.width; height: root.spot.height
     Loader { anchors.centerIn: parent; sourceComponent: root.face }
   }
