@@ -14,7 +14,7 @@ sys.path.insert(0, ROOT)
 from asst import gmail, background, controls, files, mic, music, notes, pc, reminders, watcher  # noqa: E402
 from asst.gate import Gate
 from asst.research import Research, verify  # noqa: E402
-from asst import settings, speech  # noqa: E402
+from asst import features, settings, speech  # noqa: E402
 from asst.keep import KEEP  # noqa: E402
 from asst.memory import FORGOT, KINDS, SMALL, added, listed, pieces, discreet, Memory  # noqa: E402
 from asst.tools import SCHEMAS, TIER, ACT, QUICK, PREPARE, describe, execute  # noqa: E402
@@ -26,6 +26,9 @@ LOG = os.path.join(settings.STATE, "turns.jsonl")
 MODEL = os.environ.get("ASST_MODEL") or settings.get("model")  # gemma4:e4b-it-qat with an 8192-token window: ollama create gemma4-asst -f asst/Modelfile
 VOICE = settings.get("voice")
 PITCH = settings.get("pitch")
+FEATURES = settings.get("features")  # switched-off features: their tools are neither offered nor run
+OFFERED = features.schemas(SCHEMAS, FEATURES)
+OFF = [features.LABEL[f] for f in features.IDS if not features.on(f, FEATURES)]
 MUTE = os.environ.get("ASST_MUTE") == "1"
 TEST = os.environ.get("ASST_TEST") == "1"  # acceptance runs: no background jobs, no memory read or written
 CONFIRM_TIMEOUT_S = 30
@@ -354,7 +357,7 @@ class Assistant:
             return None
 
     # ---- brain --------------------------------------------------------------
-    def _ollama(self, messages, tools=SCHEMAS, think=True, schema=None):
+    def _ollama(self, messages, tools=OFFERED, think=True, schema=None):
         body = {"model": MODEL, "messages": messages, "stream": False, "think": think, "keep_alive": "30m", "options": {"temperature": 0}}
         if tools:
             body["tools"] = tools
@@ -367,7 +370,7 @@ class Assistant:
     def _chat(self, messages, tools=True):
         """OpenAI-style endpoint: the only one of Ollama's that takes audio input."""
         # thinking off: ~300 hidden tokens per choice made it 8x slower and slightly less accurate (audio bench 60 -> 62/66)
-        body = {"model": MODEL, "messages": messages, "temperature": 0, **({"tools": SCHEMAS} if tools else {}), "reasoning_effort": "none"}
+        body = {"model": MODEL, "messages": messages, "temperature": 0, **({"tools": OFFERED} if tools else {}), "reasoning_effort": "none"}
         req = urllib.request.Request("http://127.0.0.1:11434/v1/chat/completions", json.dumps(body).encode(), {"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=120) as r:
             m = json.load(r)["choices"][0]["message"]
@@ -389,7 +392,7 @@ class Assistant:
     def _handle(self, content, t0, timing, heard, th):
         """content is the user's audio (a list with one input_audio part) or typed text. The model alone decides."""
         facts = [] if TEST else self.mem.facts()
-        system = SYSTEM + ("\n\nWhat the user asked you to remember:\n" + "\n".join(f"- {f}" for f in facts) if facts else "")
+        system = SYSTEM + (f" The user has switched these off in your settings: {'; '.join(OFF)}. If they ask for one, say it is switched off in the assistant's settings." if OFF else "") + ("\n\nWhat the user asked you to remember:\n" + "\n".join(f"- {f}" for f in facts) if facts else "")
         past = ""
         th.join(timeout=0.6)  # Superwhisper's words go to the model with the audio, and are the search key for older conversations
         content = with_words(content, heard.get("text"))
@@ -488,6 +491,8 @@ class Assistant:
             args = {**args, NAMED[name]: self.fix_names(str(args[NAMED[name]]))}
         timing.setdefault("tools", []).append({"tool": name, "args": args})
         cap = lambda e: (e := str(e)[:200].rstrip(".") + "." * (not str(e).endswith("?")))[0].upper() + e[1:]
+        if not features.allowed(name, FEATURES):   # written out as text, or asked for by the checks
+            return features.why_off(name), {}
         if name == "remember":
             self.mem.remember(args.get("fact") or said); return "Okay, I'll remember that.", {}
         if name == "ask_agent":
@@ -587,7 +592,7 @@ class Assistant:
         out = []
         for k in wanted:
             name, args = CHECKS.get(k, (None, None))
-            if name and name not in done:
+            if name and name not in done and features.allowed(name, FEATURES):
                 args = {**args, **({"when": r["day"]} if name == "calendar_events" and said(r.get("day")) else {})}
                 out.append({"id": f"check{len(out)}", "type": "function", "function": {"name": name, "arguments": json.dumps(args)}})
         return out
@@ -1027,7 +1032,8 @@ def serve():
     s = socket.socket(socket.AF_UNIX); s.bind(SOCK); os.chmod(SOCK, 0o600); s.listen(4)
     if not TEST:
         threading.Thread(target=reminders.watch, args=(a.say_reminder,), daemon=True).start()
-        threading.Thread(target=watcher.watch, args=(a.say_news,), daemon=True).start()
+        if features.on("agents", FEATURES):
+            threading.Thread(target=watcher.watch, args=(a.say_news,), daemon=True).start()
     print(f"ready in {a.load_ms} ms on {SOCK}", flush=True)
     while True:
         c, _ = s.accept()

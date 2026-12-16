@@ -1,6 +1,7 @@
 """What the settings panel runs. Every value is checked here, whatever sent it; the pill only passes words as arguments.
    show                      everything the panel needs, as JSON
    set model|voice|pitch|research|news VALUE
+   set feature FEATURE on|off   switch one thing the assistant can do (asst/features.py)
    use-voice VOICE PITCH     save the voice and its pitch together (one restart)
    pull MODEL                download a model, then use it (prints progress lines)
    hear VOICE [PITCH]        say a sentence in that voice, at that pitch
@@ -9,7 +10,7 @@ import json, os, shutil, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from asst import models, settings, speech  # noqa: E402
+from asst import features, models, settings, speech  # noqa: E402
 
 STATE = settings.STATE
 NEWS = os.path.join(STATE, "agent-news.json")   # the same file the assistant switches when you say "stop telling me about my agents"
@@ -74,7 +75,8 @@ def show():
     emit(model=cfg["model"], models=ms, modelsProblem=why, voice=cfg["voice"], pitch=cfg["pitch"], pitchMax=speech.PITCH_MAX, voices=[{"value": v, "label": voice_label(v)} for v in voices()], research=cfg["research"],
          agents=[{"value": k, "label": v, "found": k in ("local", "off") or bool(shutil.which(k))} for k, v in AGENTS.items()],
          news=news_on(), calendar=os.path.exists(os.path.join(STATE, "calendar-links.json")),
-         gmail=os.path.exists(os.path.join(STATE, "gmail-keys.json")))
+         gmail=os.path.exists(os.path.join(STATE, "gmail-keys.json")),
+         features=[{"id": f, "group": g, "label": label, "on": features.on(f, cfg["features"])} for f, g, label, _ in features.FEATURES])
 
 
 def write(**changes):
@@ -142,6 +144,14 @@ def main(argv):
                 json.dump({"on": value == "on"}, f)
             os.replace(NEWS + ".tmp", NEWS)
             return emit(ok=True, say="Agent news is on." if value == "on" else "Agent news is off.")
+    if cmd == "set" and len(args) == 3 and args[0] == "feature":
+        f, value = args[1], args[2]
+        if f not in features.IDS or value not in ("on", "off"):
+            return emit(ok=False, say="That isn't a feature, or on or off.")
+        chosen = settings.load()["features"]
+        chosen[f] = value == "on"
+        write(features={k: v for k, v in chosen.items() if v is False}); restart()   # only what is off is kept: a new feature starts on
+        return emit(ok=True, say=f"{features.LABEL[f]}: {value}.")
     if cmd == "use-voice" and len(args) == 2:
         voice, p = args[0], speech.pitch(args[1])
         if voice not in voices():

@@ -45,5 +45,17 @@
   "notConnected": "Not connected",
   "connect": "Connect…",
   "reconnect": "Connect again",
-  "check": "Check this computer"
+  "check": "Check this computer",
+  "tabVoice": "Voice",
+  "tabModel": "Model",
+  "tabFeatures": "Features",
+  "tabConnections": "Connections",
+  "featuresNote": "Switch off anything you don't want the assistant to do. It restarts after each change.",
+  "groupScreen": "Screen",
+  "groupComputer": "This computer",
+  "groupEveryday": "Everyday",
+  "groupAccounts": "Accounts",
+  "groupYou": "About you",
+  "groupAgents": "Agents",
+  "researchBy": "Research done by"
 }

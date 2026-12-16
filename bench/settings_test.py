@@ -54,6 +54,15 @@ check("too many words", run("set", "research", "local", "extra")[-1]["ok"], Fals
 open(os.path.join(home, ".config/omarchy-assistant/settings.json"), "w").write('{"model": "mine", "extra": 1}')
 run("set", "research", "off")
 check("other settings are kept", saved(), {"model": "mine", "extra": 1, "research": "off"})
+open(os.path.join(home, ".config/omarchy-assistant/settings.json"), "w").write('{"model": "mine"}')
+check("feature: off is saved", (run("set", "feature", "gmail", "off")[-1]["ok"], saved().get("features")), (True, {"gmail": False}))
+check("feature: a second one keeps the first", (run("set", "feature", "music", "off")[-1]["ok"], saved().get("features")), (True, {"gmail": False, "music": False}))
+check("feature: on again leaves only what is off", (run("set", "feature", "gmail", "on")[-1]["ok"], saved().get("features")), (True, {"music": False}))
+for bad in (("shell", "off"), ("gmail", "maybe"), ("--help", "on"), ("gmail", "on; rm -rf ~")):
+    check(f"feature: {bad!r} is refused", run("set", "feature", *bad)[-1]["ok"], False)
+check("feature: refusals leave the file alone", saved(), {"model": "mine", "features": {"music": False}})
+shown = {f["id"]: f["on"] for f in run("show")[-1]["features"]}
+check("show: every feature, with music off", (len(shown), shown["music"], shown["gmail"]), (20, False, True))
 voices = os.path.join(env["XDG_DATA_HOME"], "omarchy-assistant/voice/voices-v1.0.bin")
 if os.path.exists(voices) and not os.environ.get("ASST_CI"):
     check("voice: a real one is saved", (run("set", "voice", "bf_emma")[-1]["ok"], saved().get("voice")), (True, "bf_emma"))
