@@ -82,6 +82,9 @@ check("show: the speaking-up settings, no quiet hours", (shown["speakUp"], shown
 open(os.path.join(home, ".config/omarchy-assistant/settings.json"), "w").write('{"speak_up": "no", "per_hour": true}')
 load = subprocess.run([sys.executable, "-c", "from asst import settings; c = settings.load(); print(c['speak_up'], c['per_hour'])"], cwd=ROOT, env=env, capture_output=True, text=True).stdout.strip()
 check("load: bad speaking-up values fall back", load, "True 3")
+check("telugu: off saved", (run("set", "telugu", "off")[-1]["ok"], saved().get("telugu")), (True, False))
+check("telugu: only on or off", run("set", "telugu", "yes")[-1]["ok"], False)
+check("show: the Telugu setting and whether the voice is there", (run("show")[-1]["telugu"], type(run("show")[-1]["teluguVoice"])), (False, bool))
 voices = os.path.join(env["XDG_DATA_HOME"], "omarchy-assistant/voice/voices-v1.0.bin")
 if os.path.exists(voices) and not os.environ.get("ASST_CI"):
     check("voice: a real one is saved", (run("set", "voice", "bf_emma")[-1]["ok"], saved().get("voice")), (True, "bf_emma"))

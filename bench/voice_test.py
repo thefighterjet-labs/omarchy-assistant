@@ -26,6 +26,32 @@ for text, language, want in [("Hola, ¿qué tal? Hoy hace sol.", "es", "es"), ("
                              ("Bonjour, je suis là.", "fr-fr", "fr-fr"), ("Yes, it is on.", "en-gb", "en-gb"), ("Ok.", "it", "it")]:
     check(f"lang_for({text[:20]!r}, {language}) is {want}", speech.lang_for(text, language) == want, speech.lang_for(text, language))
 
+check("Telugu script is read as Telugu", (speech.lang_for("రేపు వాతావరణం బాగుంటుంది.", "en-us"), speech.lang_for("మీ meeting రేపు.", "es")), ("te", "te"))
+# Telugu spoken to it: Superwhisper's own spellings from the user's tests on 2026-12-16, and English that must not be taken for Telugu
+heard = ["Rape Vata Varnam Yala Undi.", "Naku Okachinna Jokecheppu.", "Na kalendar lo re pu yemena vishyalu unnaya.", "Ippudu Samayamu Yanta.", "naa to-do list chupinchu",
+         "ee song enti?", "Nenu Chaptunadi Ardha Mautunada.", "Eroju Vatavernam Yelaundi.", "Repu ninu atyavasaranga chayavalsina panulu yemena.",
+         "Reipu Hyderabad lo Vata Varnamu yalan tundi.", "ఈ రోజు వాతావరణం ఎలా ఉంది?"]
+english = ["what is the weather today", "I am not sure what I am doing.", "Call mom at 6", "is there a meeting today", "Remind me to call Ravi at 6",
+           "Play Ela Cheppanu song", "Turn the volume up a bit", "Open the Aa Okkati Adakku trailer", "what time is it in Pune", "Recommend something interesting",
+           "The government announced the results", "Mention the undercurrents", "lo and behold", "", None]
+missed = [t for t in heard if not speech.is_telugu(t)]; check("is_telugu: every Telugu line the user said is caught", not missed, missed)
+wrong = [t for t in english if speech.is_telugu(t)]; check("is_telugu: English is not taken for Telugu", not wrong, wrong)
+from asst import telugu  # noqa: E402
+if telugu.installed():
+    tv = telugu.Voice()
+    ids = tv.ids("రేపు ok!")
+    check("Telugu: only Telugu letters are read, with a blank between each", (ids[0], ids[1::2] == [tv.vocab[c] for c in "రేపు"], set(ids[::2])), (0, True, {0}))
+    check("Telugu: nothing it can read makes no sound", (tv.ids("hello 123"), len(tv.create("hello")[0])), ([], 0))
+    a, r = tv.create("సరే, సాయంత్రం ఆరు గంటలకి జిమ్ కి వెళ్ళాలని మీకు గుర్తు చేస్తాను.")
+    check("Telugu: a sentence is 4 to 12 seconds of sound at Kokoro's rate", (r, 4 < len(a) / r < 12, 0.05 < abs(a).max() <= 1), (24000, True, True))
+    class NoKokoro:
+        def create(self, *a, **k):
+            raise AssertionError("Kokoro was asked to read Telugu")
+    a, r = speech.make(NoKokoro(), "రేపు వాతావరణం బాగుంటుంది.", "am_michael", telugu=tv)
+    check("Telugu text goes to the Telugu voice, not Kokoro", len(a) > r, f"{len(a) / r:.1f} s")
+else:
+    print("skip Telugu voice checks: not added (bin/add-telugu-voice)")
+
 try:
     from kokoro_onnx import Kokoro
     tts = Kokoro(settings.voice_file("kokoro-v1.0.int8.onnx", ROOT), settings.voice_file("voices-v1.0.bin", ROOT))

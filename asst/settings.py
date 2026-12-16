@@ -13,6 +13,7 @@ DEFAULTS = {
     "speed": 1.0,                      # 0.7 to 1.5 times the voice's own
     "blend": "",                       # a second Kokoro voice mixed into the first, or none
     "blend_mix": 0.0,                  # how much of it: 0 to 0.9
+    "telugu": True,                    # answer in Telugu when the user speaks it; spoken by the Telugu voice once bin/add-telugu-voice added it
     "language": "en-us",               # the language replies are in and read in; speech.LANGUAGES
     "research": "claude",              # claude, codex, local or off: who does web research in the background
     "speak_up": True,                  # may it speak on its own (reminders, finished research, agent news)? asst/attention.py
@@ -35,6 +36,7 @@ def load():
         v = check(mine.get(k, DEFAULTS[k]))
         out[k] = DEFAULTS[k] if v is None else v
     out["speak_up"] = mine.get("speak_up", True) is not False
+    out["telugu"] = mine.get("telugu", True) is not False
     n = mine.get("per_hour")
     out["per_hour"] = n if isinstance(n, int) and not isinstance(n, bool) and 0 <= n <= 20 else DEFAULTS["per_hour"]
     for k, ok in CHOICES.items():

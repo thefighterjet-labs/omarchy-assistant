@@ -232,6 +232,25 @@ Item {
       }
     }
 
+    Item {
+      visible: card.at("voice")
+      width: column.width
+      height: teluguFlag.implicitHeight
+      Line { anchors.left: parent.left; anchors.right: teluguFlag.left; anchors.verticalCenter: parent.verticalCenter; text: card.words("telugu") }
+      ToggleSwitch {
+        id: teluguFlag
+        anchors.right: parent.right
+        checked: !!card.info && card.info.telugu
+        busy: card.busy
+        onToggled: card.run(["set", "telugu", checked ? "off" : "on"])
+      }
+    }
+    Line {
+      visible: card.at("voice") && card.info.telugu && !card.info.teluguVoice
+      width: column.width; wrapMode: Text.Wrap; elide: Text.ElideNone; opacity: 0.7
+      text: card.words("teluguVoiceMissing")
+    }
+
     // ---- features: one switch each, by group
     Line { visible: card.at("features"); width: column.width; wrapMode: Text.Wrap; elide: Text.ElideNone; opacity: 0.7; text: card.words("featuresNote") }
     ButtonGroup {

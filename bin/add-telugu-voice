@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Adds the Telugu voice: Meta's MMS-TTS Telugu, converted once on this computer to run like Kokoro (asst/telugu.py).
+   bin/add-telugu-voice [--yes] [--dry-run]
+
+It downloads about 1 GB into a temporary folder (processor-only PyTorch and Hugging Face's converter, pinned below), plus the
+150 MB model from Hugging Face at a fixed revision, keeps the 114 MB converted model in the assistant's data folder, and
+deletes the temporary folder. The model's licence is CC-BY-NC 4.0: personal, non-commercial use only."""
+import argparse, os, shutil, subprocess, sys, tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+sys.path.insert(0, ROOT)
+from asst import settings  # noqa: E402  (the system Python runs this; asst.telugu needs the assistant's own, for numpy)
+
+MODEL, REVISION = "facebook/mms-tts-tel", "dea6807154acc01918581982dcd40a116882a14d"
+PINS = ["torch==2.15.0", "transformers==4.57.6", "optimum==2.1.0", "optimum-onnx==0.1.0", "onnx==1.23.2", "onnxscript==0.7.2", "onnxruntime==1.32.0"]
+
+a = argparse.ArgumentParser(); a.add_argument("--yes", action="store_true"); a.add_argument("--dry-run", action="store_true"); o = a.parse_args()
+dest = os.path.join(settings.DATA, "voice", "mms-tts-tel")
+if all(os.path.exists(os.path.join(dest, f)) for f in ("model.onnx", "vocab.json")):
+    sys.exit(f"The Telugu voice is already in {dest}.")
+if not shutil.which("uv"):
+    sys.exit("This needs uv (Omarchy has it: sudo pacman -S uv).")
+print(__doc__.split("\n\n", 1)[1].replace("\n", " ") + f"\n\nIt goes to {dest}.")
+if not o.yes and input("Add the Telugu voice? [y/N] ").strip().lower() != "y":
+    sys.exit("Nothing changed.")
+if o.dry_run:
+    sys.exit("Dry run: nothing changed.")
+work = tempfile.mkdtemp(prefix="asst-telugu-")
+try:
+    env = {**os.environ, "VIRTUAL_ENV": os.path.join(work, "venv"), "HF_HOME": os.path.join(work, "hf"), "HF_HUB_DISABLE_TELEMETRY": "1"}
+    run = lambda *c: subprocess.run(c, env=env, check=True)
+    run("uv", "venv", "-q", "-p", "3.12", env["VIRTUAL_ENV"])
+    run("uv", "pip", "install", "-q", "--index-url", "https://download.pytorch.org/whl/cpu", PINS[0])
+    run("uv", "pip", "install", "-q", *PINS[1:])
+    out = os.path.join(work, "out")
+    local = subprocess.run([os.path.join(env["VIRTUAL_ENV"], "bin", "python"), "-I", "-c",
+                            "import sys; from huggingface_hub import snapshot_download; print(snapshot_download(sys.argv[1], revision=sys.argv[2]))", MODEL, REVISION],
+                           env=env, check=True, capture_output=True, text=True).stdout.strip().splitlines()[-1]
+    # The converter's own check compares lengths with the original, which differ from run to run (the model adds random
+    # variation), so it may report a mismatch after writing a good model; the model is checked below instead.
+    subprocess.run([os.path.join(env["VIRTUAL_ENV"], "bin", "optimum-cli"), "export", "onnx", "--model", local, "--task", "text-to-audio", out], env=env)
+    if not all(os.path.exists(os.path.join(out, f)) for f in ("model.onnx", "vocab.json")):
+        sys.exit("The conversion made no model. Nothing was added.")
+    os.makedirs(dest, exist_ok=True)
+    for f in ("model.onnx", "vocab.json", "config.json"):
+        shutil.copy(os.path.join(out, f), os.path.join(dest, f))
+    check = subprocess.run([os.path.join(settings.DATA, "venv", "bin", "python"), "-c", "import sys; sys.path.insert(0, sys.argv[1]); from asst import telugu; "
+                            "a, r = telugu.Voice(sys.argv[2]).create('నమస్తే, ఇది తెలుగు గొంతు.'); print(len(a) / r)", ROOT, dest], capture_output=True, text=True)
+    if check.returncode or float(check.stdout.strip() or 0) < 0.5:
+        sys.exit("The model was added but made no sound. Remove the folder and try again: " + dest)
+    print(f"Done: the Telugu voice is in {dest}. Restart the assistant: systemctl --user restart omarchy-assistant")
+finally:
+    shutil.rmtree(work, ignore_errors=True)

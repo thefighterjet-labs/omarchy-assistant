@@ -15,7 +15,7 @@ LANGUAGES = {"en-us": "English (American)", "en-gb": "English (British)", "es": 
              "it": "Italian", "pt-br": "Portuguese (Brazil)", "cmn": "Chinese"}
 # The first letter of a voice's name is its language, the second its gender.
 VOICE_LANG = {"a": "en-us", "b": "en-gb", "e": "es", "f": "fr-fr", "h": "hi", "i": "it", "j": "ja", "p": "pt-br", "z": "cmn"}
-SCRIPTS = ((re.compile(r"[\u0900-\u097f]"), "hi"), (re.compile(r"[\u4e00-\u9fff]"), "cmn"))   # a reply in this script is read in this language
+SCRIPTS = ((re.compile(r"[\u0c00-\u0c7f]"), "te"), (re.compile(r"[\u0900-\u097f]"), "hi"), (re.compile(r"[\u4e00-\u9fff]"), "cmn"))   # a reply in this script is read in this language
 
 
 def pitch(value):
@@ -49,6 +49,28 @@ def mix(value):
     return step(value, 0.0, 0.9)
 
 
+# Common Telugu words as speech recognition and people write them in English letters ("naaku oka joke cheppu", "repu vatavaranam ela undi").
+# One of them marks Telugu, or two of the short ones that English text can have too (WEAK).
+TELUGU_WORDS = frozenset("""naaku naku nenu neenu meeru miru nuvvu nuvu naa na mee mi emi emiti enti emundi emunnayi ela elaa yela yala undi undhi untundi
+    unnayi unnaya unnara cheppu cheppandi chepu chupinchu choopinchu chudu chudandi chesi cheyyi cheyi cheyandi pettu pettandi penchu tagginchu
+    ippudu ipudu repu reypu ninna eeroju iroju eroju roju ee aa okati oka konchem koncham chala baagundi bagundi bagunnava ekkada eppudu enduku
+    entha enta antha avunu kaadu ledu leda ledhu vellali vellu randi raa saayantram sayantram udayam raatri ratri gantalaki gantaku samayam samayamu
+    vatavaranam vaatavaranam vatavernam vadavarnam varnam varnamu reipu rehpu yalan tundi yelaundi lo vata varsham endalu paata paatalu pata vinali vinipinchu artham ardham avutunda avutundaa""".split())
+
+
+WEAK = frozenset("na naa mi mee ee aa oka raa randi roju ela undi leda lo vata tundi".split())
+
+
+def is_telugu(text):
+    """Did the user speak Telugu? Telugu script, or Telugu written in English letters, alone or mixed with English."""
+    if re.search(r"[\u0c00-\u0c7f]", text or ""):
+        return True
+    words = re.findall(r"[a-z]+", (text or "").lower())
+    # speech recognition sometimes runs words together ("jokecheppu"): a long Telugu word at the end of one counts too
+    hits = [w for w in words if w in TELUGU_WORDS or len(w) > 6 and any(w.endswith(t) for t in TELUGU_WORDS if len(t) >= 5)]
+    return len(hits) >= 2 or any(w not in WEAK for w in hits)
+
+
 ENGLISH = frozenset("the and is are you your to of in it that this for with on was be have i what can will at".split())
 
 
@@ -71,10 +93,14 @@ def style(tts, voice, blend="", amount=0.0):
     return (tts.get_voice_style(voice) * (1 - amount) + tts.get_voice_style(blend) * amount).astype(np.float32)
 
 
-def make(tts, text, voice, lang="en-us", semitones=0.0, speed=1.0):
-    """(audio, rate) for one piece of text. voice is a name or a style from style()."""
+def make(tts, text, voice, lang="en-us", semitones=0.0, speed=1.0, telugu=None):
+    """(audio, rate) for one piece of text. voice is a name or a style from style(). telugu: asst.telugu's voice, if it was
+    added; Telugu text is spoken by it as it is (it can't change pitch or speed), else by Kokoro, which pronounces it badly."""
+    lang = lang_for(text, lang)
+    if lang == "te" and telugu is not None:
+        return telugu.create(text)
     factor = 2 ** (semitones / 12)
-    audio, rate = tts.create(text, voice=voice, lang=lang_for(text, lang), speed=speed / factor)
+    audio, rate = tts.create(text, voice=voice, lang=lang, speed=speed / factor)
     return (shift(audio, factor) if factor != 1 else audio), rate
 
 

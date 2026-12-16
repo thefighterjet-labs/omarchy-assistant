@@ -2,6 +2,7 @@
    show                      everything the panel needs, as JSON
    set model|voice|pitch|speed|language|research|news VALUE
    set feature FEATURE on|off   switch one thing the assistant can do (asst/features.py)
+   set telugu on|off   answer in Telugu when spoken to in Telugu
    set speak-up on|off | set per-hour N   when it may speak on its own (asst/attention.py; no restart)
    use-voice VOICE PITCH [SPEED [BLEND MIX [LANGUAGE]]]   save the voice, its tuning and the language together (one restart); BLEND - is none
    pull MODEL                download a model, then use it (prints progress lines)
@@ -11,7 +12,7 @@ import json, os, re, shutil, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from asst import features, models, settings, speech  # noqa: E402
+from asst import features, models, settings, speech, telugu  # noqa: E402
 
 STATE = settings.STATE
 NEWS = os.path.join(STATE, "agent-news.json")   # the same file the assistant switches when you say "stop telling me about my agents"
@@ -109,7 +110,7 @@ def show():
          agents=[{"value": k, "label": v, "found": k in ("local", "off") or bool(shutil.which(k))} for k, v in AGENTS.items()],
          news=news_on(), calendar=os.path.exists(os.path.join(STATE, "calendar-links.json")),
          gmail=os.path.exists(os.path.join(STATE, "gmail-keys.json")),
-         speakUp=cfg["speak_up"], perHour=cfg["per_hour"],
+         speakUp=cfg["speak_up"], perHour=cfg["per_hour"], telugu=cfg["telugu"], teluguVoice=telugu.installed(),
          features=[{"id": f, "group": g, "label": label, "on": features.on(f, cfg["features"])} for f, g, label, _ in features.FEATURES])
 
 
@@ -186,6 +187,9 @@ def main(argv):
                 json.dump({"on": value == "on"}, f)
             os.replace(NEWS + ".tmp", NEWS)
             return emit(ok=True, say="Agent news is on." if value == "on" else "Agent news is off.")
+    if cmd == "set" and len(args) == 2 and args[0] == "telugu" and args[1] in ("on", "off"):
+        write(telugu=args[1] == "on"); restart()
+        return emit(ok=True, say="It answers in Telugu when you speak Telugu." if args[1] == "on" else "It answers in English, also when you speak Telugu.")
     if cmd == "set" and len(args) == 2 and args[0] == "speak-up" and args[1] in ("on", "off"):
         write(speak_up=args[1] == "on")   # read for each thing it might say, so no restart
         return emit(ok=True, say="It may speak up on its own." if args[1] == "on" else "It won't speak up on its own; you'll still get notifications.")
