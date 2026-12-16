@@ -33,8 +33,16 @@ PanelWindow {
   property real shownHeight: panelHeight
   Behavior on shownHeight {
     enabled: root.flow > 0.99
-    NumberAnimation { duration: Style.duration(200); easing.type: Easing.OutCubic }
+    NumberAnimation { duration: Style.duration(320); easing.type: Easing.InOutCubic }
   }
+  // The window's own height changes at most twice per resize: at once when the panel grows, once it has finished shrinking.
+  // Resized on every frame of the animation, the compositor showed the panel jumping.
+  property real roomHeight: panelHeight
+  onPanelHeightChanged: {
+    if (panelHeight >= roomHeight) { shrunk.stop(); roomHeight = panelHeight }
+    else shrunk.restart()
+  }
+  Timer { id: shrunk; interval: Style.duration(320) + 60; onTriggered: root.roomHeight = root.panelHeight }
 
   property real flow: open ? 1 : 0
   Behavior on flow {
@@ -46,7 +54,7 @@ PanelWindow {
   visible: open || flow > 0
   color: "transparent"
   anchors { top: true; left: true; right: true }
-  implicitHeight: Math.ceil(shape.rest.y + Math.max(panelHeight, shownHeight) + Style.space(6))
+  implicitHeight: Math.ceil(shape.rest.y + Math.max(roomHeight, shownHeight) + Style.space(6))
   exclusionMode: ExclusionMode.Ignore
   WlrLayershell.layer: WlrLayer.Top
   // Exclusive for a moment, because only that brings the keyboard here without a click; then on demand, as Omarchy's own panels do.
@@ -131,6 +139,7 @@ PanelWindow {
     width: shape.rest.width - 2 * root.padding
     height: shape.rest.height - 2 * root.padding
     enabled: root.open && root.flow > 0.9
+    clip: root.flow > 0.99   // while it resizes, what is inside never shows outside the drop
     onEnabledChanged: if (enabled && root.keyboardFor) root.keyboardFor.forceActiveFocus()   // an item can't keep the keyboard while it is disabled
     opacity: Math.max(0, (root.flow - 0.88) / 0.12)   // the words come once the panel has its size
     LayoutMirroring.enabled: Commons.I18n.rightToLeft
