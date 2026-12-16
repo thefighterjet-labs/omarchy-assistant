@@ -5,9 +5,9 @@ import Quickshell.Wayland
 import qs.Commons
 import qs.Commons as Commons
 
-// The answer panel: centred on the screen under the pill. A shape draws it (pill/shapes/, or the user's own) and a motion
-// brings it in and out (fade, slide or pop); a shape may move itself instead, as Liquid does. This keeps its place, its size,
-// the words and the clicks, whatever the shape.
+// The answer panel: centred on the screen under the pill. A shape draws it (pill/shapes/, or the user's own). It comes and
+// goes as Omarchy's own popups do, unless the shape moves itself, as Liquid does. This keeps its place, its size, the words
+// and the clicks, whatever the shape.
 // A see-through strip over the top of the screen; only the panel itself takes clicks. It takes the keyboard only if
 // `keyboardFor` is set. Answers and approvals leave it out, so no stray key can press Allow and typing elsewhere goes on.
 PanelWindow {
@@ -23,7 +23,6 @@ PanelWindow {
   default property alias contentItem: holder.data
   property Item keyboardFor: null         // the text field, for a panel to type in
   property url shape: Qt.resolvedUrl("shapes/Liquid.qml")
-  property string motion: "fade"         // fade, slide or pop; a shape that moves itself ignores it
   signal dismissed()
   signal pressedInside()
 
@@ -40,31 +39,21 @@ PanelWindow {
     NumberAnimation { duration: Style.duration(320); easing.type: Easing.InOutCubic }
   }
 
-  // How the panel comes and goes. Each motion: how long and with what easing in and out, and when the words show.
-  readonly property var motions: ({
-    fade: { inMs: 180, outMs: 120, ease: Easing.OutCubic, back: Easing.InCubic },    // as Omarchy's own popups
-    slide: { inMs: 300, outMs: 200, ease: Easing.OutCubic, back: Easing.InCubic },   // out from under the bar
-    pop: { inMs: 360, outMs: 180, ease: Easing.OutBack, back: Easing.InCubic }       // out of the pill, with a bounce
-  })
-  readonly property var how: motions[motion] || motions.fade
+  // How the panel comes and goes when the shape doesn't move itself: as Omarchy's popups (Ui/PopupCard.qml), it grows from
+  // just under full size as it fades in, and goes in two thirds of the time.
   readonly property bool shapeMoves: !!drawing.item && drawing.item.ownsMotion === true
   property real moved: open ? 1 : 0
   Behavior on moved {
     id: moving
     enabled: !root.shapeMoves
-    NumberAnimation {
-      duration: Style.duration(moving.targetValue > 0 ? root.how.inMs : root.how.outMs)
-      easing.type: moving.targetValue > 0 ? root.how.ease : root.how.back
-      easing.overshoot: 1.4
-    }
+    NumberAnimation { duration: Style.duration(moving.targetValue > 0 ? 180 : 120); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
   }
   // How far open, 0 to 1. Without a shape (none loaded yet) the panel is simply there or not.
   readonly property real flow: shapeMoves ? drawing.item.progress : moved
-  readonly property real contentOpacity: shapeMoves ? drawing.item.contentOpacity
-    : motion === "slide" ? Math.max(0, (moved - 0.6) / 0.4) : motion === "pop" ? Math.max(0, Math.min(1, (moved - 0.85) / 0.15)) : moved
+  readonly property real contentOpacity: shapeMoves ? drawing.item.contentOpacity : moved
   readonly property real contentShift: shapeMoves && drawing.item.contentShift !== undefined ? drawing.item.contentShift : 0
   readonly property bool coversPill: visible && joined && shapeMoves && drawing.item.drawsFace === true   // then the pill in the bar hides: the shape draws it
-  // Where the bar ends on this screen: slide comes out from under it, and a shape such as Notch grows from it.
+  // Where the bar ends on this screen, for a shape that grows from it.
   readonly property real barEdge: !joined || !bar ? 0
     : typeof bar.barSizeFor === "function" && screen ? bar.barSizeFor(screen.name) : (bar.barSize || spot.y + spot.height)
 
@@ -121,29 +110,18 @@ PanelWindow {
   property bool shapeFailed: false
   onShapeChanged: shapeFailed = false
 
-  // The shape and the words, moved together by the motion. Slide cuts them off at the bar's edge, so they come from behind it.
-  readonly property real travel: rest.y + rest.height - barEdge
+  // The shape and the words, faded and grown together.
   Item {
-    id: cut
+    id: stage
     z: 1   // above the click catcher below, which comes later in this file: the buttons inside must get their clicks
-    y: root.shapeMoves || root.motion !== "slide" ? 0 : root.barEdge
-    width: root.width; height: root.height - y
-    clip: y > 0
-    Item {
-      id: stage
-      y: -cut.y
-      width: root.width; height: root.height
-      opacity: root.shapeMoves || root.motion === "slide" ? 1 : root.motion === "pop" ? Math.min(1, root.moved * 3) : root.moved
-      transform: [
-        Translate { y: root.shapeMoves || root.motion !== "slide" ? 0 : -root.travel * (1 - root.moved) },
-        Scale {
-          readonly property bool fromPill: root.motion === "pop" && root.joined
-          origin.x: fromPill ? root.spot.x + root.spot.width / 2 : root.rest.x + root.rest.width / 2
-          origin.y: fromPill ? root.spot.y + root.spot.height / 2 : root.motion === "pop" ? root.rest.y + root.rest.height / 2 : root.rest.y
-          xScale: root.shapeMoves ? 1 : root.motion === "pop" ? 0.2 + 0.8 * root.moved : root.motion === "fade" ? 0.97 + 0.03 * root.moved : 1
-          yScale: xScale
-        }
-      ]
+    width: root.width; height: root.height
+    opacity: root.shapeMoves ? 1 : root.moved
+    transform: Scale {
+      origin.x: root.rest.x + root.rest.width / 2
+      origin.y: root.bar && root.bar.position === "bottom" ? root.rest.y + root.rest.height : root.rest.y
+      xScale: root.shapeMoves ? 1 : 0.97 + 0.03 * root.moved
+      yScale: xScale
+    }
 
       // The shape. Its colours are the theme's, so every shape follows the Omarchy theme. One that fails to load is replaced by
       // Liquid, so a broken shape never leaves the user without answers.
@@ -201,10 +179,9 @@ PanelWindow {
         LayoutMirroring.enabled: Commons.I18n.rightToLeft
         LayoutMirroring.childrenInherit: true
       }
-    }
   }
 
-  // What a shape draws around the panel, such as a light along the screen's edges: it fades with the panel but doesn't move.
+  // What a shape draws around the panel, over the whole screen: it stays put while the panel grows.
   Loader {
     anchors.fill: parent
     z: -1

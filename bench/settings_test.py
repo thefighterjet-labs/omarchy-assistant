@@ -99,14 +99,13 @@ if os.path.exists(voices) and not os.environ.get("ASST_CI"):
     check("use-voice: voice and pitch saved together", (run("use-voice", "af_heart", "-2")[-1]["ok"], saved().get("voice"), saved().get("pitch")), (True, "af_heart", -2.0))
     check("show: tells the panel the pitch and its range", {k: run("show")[-1][k] for k in ("pitch", "pitchMax")}, {"pitch": -2.0, "pitchMax": 4.0})
 
-# Shapes and motions: built-in shapes, the user's own from their folder, nothing else
+# Shapes: built-in shapes, the user's own from their folder, nothing else
 sk = os.path.join(home, ".config/omarchy-assistant/shapes")
-check("shape: a built-in one is saved", (run("set", "shape", "notch")[-1]["ok"], saved().get("shape")), (True, "notch"))
-for bad in ("nope", "../../x", "/etc/passwd", "--help", "Template"):
+check("shape: a built-in one is saved", (run("set", "shape", "omarchy")[-1]["ok"], saved().get("shape")), (True, "omarchy"))
+for bad in ("nope", "../../x", "/etc/passwd", "--help", "Template", "notch"):
     check(f"shape: {bad!r} is refused", run("set", "shape", bad)[-1]["ok"], False)
-check("shape: refusals leave the file alone", saved().get("shape"), "notch")
-check("motion: a choice is saved", (run("set", "motion", "slide")[-1]["ok"], saved().get("motion")), (True, "slide"))
-check("motion: anything else is refused", (run("set", "motion", "spin")[-1]["ok"], saved().get("motion")), (False, "slide"))
+check("shape: refusals leave the file alone", saved().get("shape"), "omarchy")
+check("motion: is not a setting", run("set", "motion", "slide")[-1]["ok"], False)
 made = run("new-shape")[-1]
 check("new-shape: makes a copy of the template and picks it", (made["ok"], saved().get("shape"), os.path.exists(os.path.join(sk, "My shape.qml"))), (True, "My shape", True))
 check("new-shape: the copy is the template", open(os.path.join(sk, "My shape.qml")).read(), open(os.path.join(ROOT, "pill/shapes/Template.qml")).read())
@@ -116,13 +115,10 @@ check("new-shape: never overwrites, the next is numbered", (saved().get("shape")
 open(os.path.join(sk, "bad name!.qml"), "w").write("x"); open(os.path.join(sk, "liquid.qml"), "w").write("x"); open(os.path.join(sk, "notes.txt"), "w").write("x")
 shown = run("show")[-1]
 check("show: built-in shapes, then the user's own", [(k["value"], k["own"]) for k in shown["shapes"]],
-      [("liquid", False), ("omarchy", False), ("card", False), ("notch", False), ("glow", False), ("My shape", True), ("My shape 2", True)])
-check("show: the motions", [m["value"] for m in shown["motions"]], ["fade", "slide", "pop"])
-check("show: the shape and motion in use", (shown["shape"], shown["motion"]), ("My shape 2", "slide"))
+      [("liquid", False), ("omarchy", False), ("My shape", True), ("My shape 2", True)])
+check("show: the shape in use", shown["shape"], "My shape 2")
 check("shape: an own one is saved", (run("set", "shape", "My shape")[-1]["ok"], saved().get("shape")), (True, "My shape"))
 os.rename(os.path.join(sk, "My shape.qml"), os.path.join(sk, "gone.qml.bak"))
 check("load: a shape whose file is gone falls back to Liquid", run("show")[-1]["shape"], "liquid")
-open(os.path.join(home, ".config/omarchy-assistant/settings.json"), "w").write('{"motion": "spin"}')
-check("load: an unknown motion falls back to Fade", run("show")[-1]["motion"], "fade")
 print(f"{passed}/{total}")
 sys.exit(passed != total)

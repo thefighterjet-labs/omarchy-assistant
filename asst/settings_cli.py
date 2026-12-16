@@ -4,7 +4,7 @@
    set feature FEATURE on|off   switch one thing the assistant can do (asst/features.py)
    set brain local|claude|codex | set brain-model haiku|sonnet|opus | set screen-cloud on|off   cloud answers (asst/brain.py)
    new-shape   copy the shape template into your shapes folder and pick it
-   set shape NAME | set motion fade|slide|pop   how the answer panel is drawn and moves (pill/shapes/, or your own in ~/.config/omarchy-assistant/shapes/)
+   set shape NAME   how the answer panel is drawn (pill/shapes/, or your own in ~/.config/omarchy-assistant/shapes/)
    set telugu on|off   answer in Telugu when spoken to in Telugu
    set speak-up on|off | set per-hour N   when it may speak on its own (asst/attention.py; no restart)
    use-voice VOICE PITCH [SPEED [BLEND MIX [LANGUAGE]]]   save the voice, its tuning and the language together (one restart); BLEND - is none
@@ -115,9 +115,8 @@ def show():
          gmail=os.path.exists(os.path.join(STATE, "gmail-keys.json")),
          brain=cfg["brain"], brainModel=cfg["brain_model"], screenCloud=cfg["screen_cloud"], brainModels=list(brain.CLAUDE_MODELS),
          brains=[{"value": k, "label": v, "found": brain.available(k)} for k, v in brain.ENGINES.items()],
-         shape=cfg["shape"], motion=cfg["motion"], shapeDir=settings.SHAPE_DIR.replace(os.path.expanduser("~"), "~", 1),
+         shape=cfg["shape"], shapeDir=settings.SHAPE_DIR.replace(os.path.expanduser("~"), "~", 1),
          shapes=[{"value": k, "label": v, "own": False} for k, v in settings.SHAPES.items()] + [{"value": n, "label": n, "own": True} for n in settings.own_shapes()],
-         motions=[{"value": k, "label": v} for k, v in settings.MOTIONS.items()],
          speakUp=cfg["speak_up"], perHour=cfg["per_hour"], telugu=cfg["telugu"], teluguVoice=telugu.installed(),
          features=[{"id": f, "group": g, "label": label, "on": features.on(f, cfg["features"])} for f, g, label, _ in features.FEATURES])
 
@@ -224,10 +223,6 @@ def main(argv):
         if args[1] not in settings.SHAPES and args[1] not in settings.own_shapes():
             return emit(ok=False, say="There is no shape by that name.")
         write(shape=args[1]); return emit(ok=True, say=f"Answers are drawn as {settings.SHAPES.get(args[1], args[1])}.")
-    if cmd == "set" and len(args) == 2 and args[0] == "motion":
-        if args[1] not in settings.MOTIONS:
-            return emit(ok=False, say="That isn't one of the choices.")
-        write(motion=args[1]); return emit(ok=True, say=f"Answers come and go with {settings.MOTIONS[args[1]]}.")
     if cmd == "set" and len(args) == 2 and args[0] == "telugu" and args[1] in ("on", "off"):
         write(telugu=args[1] == "on"); restart()
         return emit(ok=True, say="It answers in Telugu when you speak Telugu." if args[1] == "on" else "It answers in English, also when you speak Telugu.")

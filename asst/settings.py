@@ -22,15 +22,13 @@ DEFAULTS = {
     "speak_up": True,                  # may it speak on its own (reminders, finished research, agent news)? asst/attention.py
     "per_hour": 3,                     # agent news said aloud per hour at most; the rest wait for the summary
     "shape": "liquid",                 # how the answer panel is drawn: a built-in shape, or the name of one in SHAPE_DIR
-    "motion": "fade",                  # how it comes and goes: MOTIONS (Liquid moves itself)
     "features": {},                    # {feature: false} switches one off; see asst/features.py. Missing means on
 }
 CHOICES = {"brain": ("local", "claude", "codex"), "brain_model": ("haiku", "sonnet", "opus"), "research": ("claude", "codex", "local", "off"), "language": ("en-us", "en-gb", "es", "fr-fr", "hi", "it", "pt-br", "cmn")}
 
-# Shapes draw the answer panel (pill/shapes/); a motion brings it in and out. The user's own shapes are QML files in SHAPE_DIR:
+# Shapes draw the answer panel (pill/shapes/). The user's own shapes are QML files in SHAPE_DIR:
 # code that runs in the shell, so only this folder on their computer is ever loaded, and only a plain file name is taken.
-SHAPES = {"liquid": "Liquid", "omarchy": "Omarchy", "card": "Card", "notch": "Notch", "glow": "Glow"}
-MOTIONS = {"fade": "Fade", "slide": "Slide", "pop": "Pop"}
+SHAPES = {"liquid": "Liquid", "omarchy": "Omarchy"}
 SHAPE_DIR = os.path.join(os.path.dirname(PATH), "shapes")
 SHAPE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 _-]{0,40}")
 
@@ -64,8 +62,6 @@ def load():
     out["per_hour"] = n if isinstance(n, int) and not isinstance(n, bool) and 0 <= n <= 20 else DEFAULTS["per_hour"]
     if out["shape"] not in SHAPES and out["shape"] not in own_shapes():
         out["shape"] = DEFAULTS["shape"]
-    if out["motion"] not in MOTIONS:
-        out["motion"] = DEFAULTS["motion"]
     for k, ok in CHOICES.items():
         if out[k] not in ok:
             out[k] = DEFAULTS[k]

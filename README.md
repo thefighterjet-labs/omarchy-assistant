@@ -104,19 +104,9 @@ Saying "stop telling me about my agents" turns agent news off.
 
 ## Look
 
-Under **Settings → Look**, a **shape** draws the panels under the pill (answers, questions, typing, mail and settings) and a
-**motion** brings them in and out. Every shape takes its colours from your Omarchy theme, so changing the theme recolours it.
-
-| Shape | |
-|---|---|
-| **Liquid** (default) | The answer melts down out of the pill as one drop; it moves itself |
-| **Omarchy** | Drawn like the shell's own popups, with the same corners and border |
-| **Card** | A plain card with smooth corners |
-| **Notch** | The bar grows down into the answer, like a phone's island; best with Slide |
-| **Glow** | A soft light in the theme's colours around the answer and the screen's edges, livelier while it talks |
-
-Motions: **Fade** (as Omarchy's popups), **Slide** (down from under the bar) and **Pop** (out of the pill with a bounce).
-**Preview** shows a made-up answer.
+Under **Settings → Look**, a **shape** draws the panels under the pill: answers, questions, typing, mail and settings.
+**Liquid** (the default) melts the answer down out of the pill as one drop; **Omarchy** draws it like the shell's own popups,
+with the same corners, border and fade. Both take their colours from your Omarchy theme. **Preview** shows a made-up answer.
 
 **Make my own** copies [`pill/shapes/Template.qml`](pill/shapes/Template.qml) to `~/.config/omarchy-assistant/shapes/My shape.qml`
 and opens it; the panel follows each time you save. The template lists what a shape is given. A shape that fails to load is

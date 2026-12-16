@@ -47,10 +47,7 @@ Item {
     if (i >= 0) voiceAt = i
   }
   readonly property var shapes: info ? info.shapes : []
-  readonly property var motions: info ? info.motions : []
   readonly property var shapeNow: info ? shapes.find(k => k.value === info.shape) || null : null
-  readonly property var motionNow: info ? motions.find(k => k.value === info.motion) || null : null
-  readonly property bool selfMoving: !!info && info.shape === "liquid"   // Liquid's shape is its motion
   function stepLook(what, list, by) {   // used at once: the card itself is drawn with it
     if (!list.length) return
     const i = Math.max(0, list.findIndex(k => k.value === info[what]))
@@ -227,7 +224,7 @@ Item {
       text: card.info && card.info.brain !== "local" ? card.words("brainNote") : card.words("brainLocalNote")
     }
 
-    // ---- the look: a shape draws the panels under the pill, a motion brings them in and out; both take the theme's colours
+    // ---- the look: a shape draws the panels under the pill, in the theme's colours
     Heading { visible: card.at("look"); text: card.words("look") }
     Row {
       visible: card.at("look") && card.shapes.length > 0
@@ -241,23 +238,6 @@ Item {
       visible: card.at("look")
       width: column.width; wrapMode: Text.Wrap; elide: Text.ElideNone; opacity: 0.7
       text: card.shapeNow ? card.words("shapeAbout_" + (card.shapeNow.own ? "own" : card.shapeNow.value)) : ""
-    }
-    Row {
-      visible: card.at("look") && card.motions.length > 0
-      spacing: Style.space(6)
-      RowLabel { text: card.words("motion") }
-      Step { text: "‹"; enabled: !card.busy && !card.selfMoving; onClicked: card.stepLook("motion", card.motions, -1) }
-      Middle {
-        width: Style.space(220)
-        text: card.selfMoving ? card.words("motionOwn") : card.motionNow ? card.motionNow.label : ""
-        opacity: card.selfMoving ? 0.6 : 1
-      }
-      Step { text: "›"; enabled: !card.busy && !card.selfMoving; onClicked: card.stepLook("motion", card.motions, 1) }
-    }
-    Line {
-      visible: card.at("look") && !card.selfMoving
-      width: column.width; wrapMode: Text.Wrap; elide: Text.ElideNone; opacity: 0.7
-      text: card.motionNow ? card.words("motionAbout_" + card.motionNow.value) : ""
     }
     Row {
       visible: card.at("look")

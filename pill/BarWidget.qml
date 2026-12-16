@@ -22,19 +22,17 @@ BarWidget {
   readonly property string ctl: own("bin/asst-ctl")
   readonly property string folder: own("").replace(/\/$/, "")
 
-  // How the panels under the pill are drawn and move: the shape and motion chosen under Settings > Look (asst/settings.py),
+  // How the panels under the pill are drawn: the shape chosen under Settings > Look (asst/settings.py),
   // or one of the user's own shapes in ~/.config/omarchy-assistant/shapes/. Only a plain name is taken, so nothing outside
   // that folder is loaded.
   property string shapeName: "liquid"
-  property string motionName: "fade"
-  readonly property var builtInShapes: ({ liquid: "Liquid", omarchy: "Omarchy", card: "Card", notch: "Notch", glow: "Glow" })
+  readonly property var builtInShapes: ({ liquid: "Liquid", omarchy: "Omarchy" })
   readonly property string ownShapes: home + "/.config/omarchy-assistant/shapes/"
   readonly property url shapeUrl: builtInShapes[shapeName] ? Qt.resolvedUrl("shapes/" + builtInShapes[shapeName] + ".qml")
     : "file://" + ownShapes + encodeURIComponent(shapeName) + ".qml?v=" + shapeEdits
   property int shapeEdits: 0   // a saved change to the user's own shape loads it again (a new address skips the engine's cache)
   function useLook(d) {
     shapeName = typeof d.shape === "string" && /^[A-Za-z0-9][A-Za-z0-9 _-]{0,40}$/.test(d.shape) ? d.shape : "liquid"
-    motionName = ["fade", "slide", "pop"].indexOf(d.motion) >= 0 ? d.motion : "fade"
   }
   FileView {
     path: root.home + "/.config/omarchy-assistant/settings.json"
@@ -270,7 +268,7 @@ BarWidget {
     target: root.moduleName
     function type(): void { root.toggleTyping() }
     function settings(): void { root.toggleSettings() }
-    function preview(): void { root.previewLook() }   // shows a made-up answer with the chosen shape and motion
+    function preview(): void { root.previewLook() }   // shows a made-up answer with the chosen shape
   }
 
   // One clock for every mark, running only while something moves. With animations
@@ -326,7 +324,6 @@ BarWidget {
     pill: capsule
     bar: root.bar
     shape: root.shapeUrl
-    motion: root.motionName
     open: root.typing
     keyboardFor: input
     contentHeight: input.implicitHeight
@@ -369,7 +366,6 @@ BarWidget {
     pill: capsule
     bar: root.bar
     shape: root.shapeUrl
-    motion: root.motionName
     open: root.boxOpen
     speaking: root.phase === "speaking"
     keyboardFor: mailBox
@@ -402,7 +398,6 @@ BarWidget {
     pill: capsule
     bar: root.bar
     shape: root.shapeUrl
-    motion: root.motionName
     open: root.popupOpen
     speaking: root.phase === "speaking"
     contentHeight: column.implicitHeight
@@ -455,7 +450,6 @@ BarWidget {
     pill: capsule
     bar: root.bar
     shape: root.shapeUrl
-    motion: root.motionName
     open: root.settingsOpen
     keyboardFor: settingsCard
     contentWidth: Style.space(480)
