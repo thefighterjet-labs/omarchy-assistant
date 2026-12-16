@@ -1,4 +1,5 @@
 """The weather from the same free service as Omarchy's weather panel (Open-Meteo), for the place set there. No Claude, no account."""
+import re
 import datetime as dt, json, os, time, urllib.parse, urllib.request
 
 PLACE = os.path.expanduser("~/.local/state/omarchy/settings/weather.json")
@@ -21,8 +22,15 @@ def home(_kept={}):
         return _kept["place"]
 
 
+WHEN = re.compile(r"(?:today|tonight|tomorrow|now|here|this (?:morning|afternoon|evening|week|weekend)|next \w+|the weekend|"
+                  r"monday|tuesday|wednesday|thursday|friday|saturday|sunday|my (?:town|city|place|area)|repu|eroju|ee roju|ippudu)", re.I)
+
+
 def where(name):
-    """(name, latitude, longitude). A town the user names is looked for in their own country first: "Goa" found Genoa."""
+    """(name, latitude, longitude). A town the user names is looked for in their own country first: "Goa" found Genoa.
+    A day given as the place ("tomorrow": a model mixing them up) means the user's own town; the report covers every day."""
+    if name and WHEN.fullmatch(name.strip(" .?")):
+        name = ""
     if not name and "latitude" in (h := home()):
         return h["name"], h["latitude"], h["longitude"]
     name = (name or h["name"]).split(",")[0].strip(); hits = get("https://geocoding-api.open-meteo.com/v1/search", name=name, count=20, language="en", format="json").get("results") or []

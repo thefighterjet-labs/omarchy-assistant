@@ -79,5 +79,17 @@ if tts:
         a, _ = speech.make(tts, said, voice, lang)
         secs = len(a) / rate
         check(f"{speech.LANGUAGES[lang]}: a short sentence is a short sound", 0.8 < secs < 4.5, f"{secs:.1f} s")
+# Telugu: numbers as words, and words the detector must know
+for n, want in [(0, "సున్నా"), (16, "పదహారు"), (26, "ఇరవై ఆరు"), (100, "వంద"), (101, "నూట ఒకటి"), (250, "రెండు వందల యాభై"), (1000, "వెయ్యి"), (2026, "రెండు వేల ఇరవై ఆరు")]:
+    check(f"telugu number {n}", speech.telugu_number(n) == want, speech.telugu_number(n))
+for t, want in [("5:26 pm", "సాయంత్రం ఐదు గంటల ఇరవై ఆరు నిమిషాలు"), ("at 7.30 a.m. today", "at ఉదయం ఏడు గంటల ముప్పై నిమిషాలు today"), ("12:15 PM", "మధ్యాహ్నం పన్నెండు గంటల పదిహేను నిమిషాలు"), ("10:00", "పది గంటలు"), ("3.14", "మూడు పాయింట్ ఒకటి నాలుగు"), ("0% rain", "సున్నా శాతం rain"),
+                ("1,200", "వెయ్యి రెండు వందలు"), ("పది", "పది")]:
+    check(f"telugu numbers in {t!r}", speech.telugu_numbers(t) == want, speech.telugu_numbers(t))
+for t, want in [("neeku na gurinchi em telugu", True), ("nakosam oka telugu paata play cheyagalava", True), ("give me an em dash", False), ("manchi song", False), ("tell me about Nee", False)]:
+    check(f"is_telugu({t!r})", speech.is_telugu(t) == want)
+# Weather: a day the model gives as the place ("Rehpu vatavaranam" became place "tomorrow") means the user's own town
+from asst import weather  # noqa: E402
+for x, want in [("tomorrow", True), ("Next week", True), ("repu", True), ("Hyderabad", False), ("Sunday Market", False)]:
+    check(f"weather: {x!r} is a day, not a place", bool(weather.WHEN.fullmatch(x)) == want)
 print(f"{passed}/{total}")
 sys.exit(passed != total)
