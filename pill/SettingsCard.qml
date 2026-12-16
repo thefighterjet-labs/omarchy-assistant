@@ -13,6 +13,7 @@ Item {
   required property string folder         // the assistant's folder, for bin/asst-settings and the terminal jobs
   property var words: key => key          // the widget's translations
   signal closed()
+  signal preview()                         // Look > Preview: the pill shows a made-up answer with the chosen skin
 
   property var info: null                 // what `bin/asst-settings show` printed
   property string status: ""
@@ -44,6 +45,13 @@ Item {
     if (looking && looking.lang === language.value) return
     const i = voices.findIndex(v => v.lang === language.value)
     if (i >= 0) voiceAt = i
+  }
+  readonly property var skins: info ? info.skins : []
+  readonly property var skinNow: info ? skins.find(k => k.value === info.skin) || null : null
+  function stepSkin(by) {   // the skin is used at once: the card itself is drawn with it
+    if (!skins.length) return
+    const i = Math.max(0, skins.findIndex(k => k.value === info.skin))
+    run(["set", "skin", skins[(i + by + skins.length) % skins.length].value])
   }
   readonly property var looking: voices.length ? voices[Math.max(0, Math.min(voiceAt, voices.length - 1))] : null
 
@@ -135,7 +143,8 @@ Item {
       visible: !!card.info
       options: [{ value: "voice", label: card.words("tabVoice") }, { value: "model", label: card.words("tabModel") },
                 { value: "features", label: card.words("tabFeatures") },
-                { value: "speaking", label: card.words("tabSpeaking") }, { value: "connections", label: card.words("tabConnections") }]
+                { value: "speaking", label: card.words("tabSpeaking") }, { value: "look", label: card.words("tabLook") },
+                { value: "connections", label: card.words("tabConnections") }]
       value: card.tab
       onChanged: v => card.tab = v
     }
@@ -213,6 +222,33 @@ Item {
       visible: card.at("model")
       width: column.width; wrapMode: Text.Wrap; elide: Text.ElideNone; opacity: 0.7
       text: card.info && card.info.brain !== "local" ? card.words("brainNote") : card.words("brainLocalNote")
+    }
+
+    // ---- the look: a skin draws the panels under the pill; each one takes the theme's colours
+    Heading { visible: card.at("look"); text: card.words("skin") }
+    Row {
+      visible: card.at("look") && card.skins.length > 0
+      spacing: Style.space(6)
+      RowLabel { text: card.words("skinName") }
+      Step { text: "‹"; enabled: !card.busy; onClicked: card.stepSkin(-1) }
+      Middle { width: Style.space(220); text: card.skinNow ? card.skinNow.label + (card.skinNow.own ? " " + card.words("skinOwn") : "") : "" }
+      Step { text: "›"; enabled: !card.busy; onClicked: card.stepSkin(1) }
+    }
+    Line {
+      visible: card.at("look")
+      width: column.width; wrapMode: Text.Wrap; elide: Text.ElideNone; opacity: 0.7
+      text: card.skinNow ? card.words("skinAbout_" + (card.skinNow.own ? "own" : card.skinNow.value)) : ""
+    }
+    Row {
+      visible: card.at("look")
+      spacing: Style.space(6)
+      Button { text: card.words("skinPreview"); bordered: true; enabled: !card.busy; onClicked: card.preview() }
+      Button { text: card.words("skinMake"); bordered: true; enabled: !card.busy; onClicked: card.run(["new-skin"]) }
+    }
+    Line {
+      visible: card.at("look")
+      width: column.width; wrapMode: Text.Wrap; elide: Text.ElideNone; opacity: 0.7
+      text: card.words("skinNote").arg(card.info ? card.info.skinDir : "")
     }
 
     // ---- the voice: everything here is tried with Hear it and saved together with Use

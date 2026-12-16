@@ -22,6 +22,34 @@ BarWidget {
   readonly property string ctl: own("bin/asst-ctl")
   readonly property string folder: own("").replace(/\/$/, "")
 
+  // How the panels under the pill are drawn: the skin chosen under Settings > Look (asst/settings.py SKINS), or one of the
+  // user's own in ~/.config/omarchy-assistant/skins/. Only a plain name is taken, so nothing outside that folder is loaded.
+  property string skinName: "liquid"
+  readonly property var builtInSkins: ({ liquid: "Liquid", omarchy: "Omarchy", slide: "Slide", pop: "Pop" })
+  readonly property url skinUrl: builtInSkins[skinName] ? Qt.resolvedUrl("skins/" + builtInSkins[skinName] + ".qml")
+    : "file://" + home + "/.config/omarchy-assistant/skins/" + encodeURIComponent(skinName) + ".qml?v=" + skinEdits
+  property int skinEdits: 0   // a saved change to the user's own skin loads it again (a new address skips the engine's cache)
+  FileView {
+    path: root.builtInSkins[root.skinName] ? "" : root.home + "/.config/omarchy-assistant/skins/" + root.skinName + ".qml"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: skinSaved.restart()
+  }
+  Timer { id: skinSaved; interval: 400; onTriggered: root.skinEdits++ }   // an editor's save comes in parts: load it once it is whole
+  function useSkin(name) { skinName = typeof name === "string" && /^[A-Za-z0-9][A-Za-z0-9 _-]{0,40}$/.test(name) ? name : "liquid" }
+  FileView {
+    path: root.home + "/.config/omarchy-assistant/settings.json"
+    watchChanges: true
+    printErrors: false
+    onLoaded: { try { root.useSkin(JSON.parse(text()).skin || "liquid") } catch (e) { root.useSkin("liquid") } }
+    onLoadFailed: root.useSkin("liquid")
+    onFileChanged: reload()
+  }
+  Connections {   // the file is replaced, not written in place, so take the card's fresh reading too
+    target: settingsCard
+    function onInfoChanged() { if (settingsCard.info) root.useSkin(settingsCard.info.skin) }
+  }
+
   // Right-click: the settings card. An answer, a question or the emails take its place.
   property bool settingsOpen: false
   function toggleSettings() {
@@ -60,11 +88,16 @@ BarWidget {
   function boxAct(what, id) { if (boxToken) { approvals.write(JSON.stringify({ box: boxToken, act: what, id: id }) + "\n"); approvals.flush() } }
   function closeBox() { boxAct("closed", ""); boxToken = "" }
   readonly property bool canType: (phase === "idle" || phase === "working" || phase === "error") && !send.running
-  readonly property bool popupOpen: question !== null || phase === "error" || detail.length > 0 && phase === "speaking"
+  readonly property bool popupOpen: question !== null || phase === "error" || detail.length > 0 && phase === "speaking" || previewing
+  // Settings > Look > Preview: a made-up answer, to see the skin, for a few seconds or until a click. Nothing is asked.
+  property bool previewing: false
+  Timer { id: previewEnd; interval: 6000; onTriggered: root.previewing = false }
+  function previewSkin() { settingsOpen = false; previewing = true; previewEnd.restart() }
 
   // What the panel says. Kept while it flows back into the pill, when the question or answer itself is already gone.
   property var shown: ({ text: "", more: "", asks: false })
   function hold() {
+    if (popupOpen && previewing && question === null && phase !== "error" && phase !== "speaking") { shown = { text: strings.t("skinPreviewText"), more: "", asks: false }; return }
     if (popupOpen) shown = { text: question ? clip(question.action, 600) : detail,   // not `action`: that may still be the old one at this moment
                                more: question ? clip(question.detail, 240) : "", asks: question !== null }
   }
@@ -231,6 +264,7 @@ BarWidget {
     target: root.moduleName
     function type(): void { root.toggleTyping() }
     function settings(): void { root.toggleSettings() }
+    function preview(): void { root.previewSkin() }   // shows a made-up answer with the chosen skin
   }
 
   // One clock for every mark, running only while something moves. With animations
@@ -277,7 +311,7 @@ BarWidget {
     fontFamily: button.fontFamily
     fontSize: button.fontSize
     labelled: !button.vertical
-    opacity: (drop.visible || typeDrop.visible || mailDrop.visible || settingsDrop.visible) && drop.joined ? 0 : 1   // the drop draws it again, on top of its own body
+    opacity: drop.coversPill || typeDrop.coversPill || mailDrop.coversPill || settingsDrop.coversPill ? 0 : 1   // a skin that covers it draws it again, on top
   }
 
   // Typing has a drop of its own that takes the keyboard. The one for answers and approvals below never does.
@@ -285,6 +319,7 @@ BarWidget {
     id: typeDrop
     pill: capsule
     bar: root.bar
+    skin: root.skinUrl
     open: root.typing
     keyboardFor: input
     contentHeight: input.implicitHeight
@@ -326,6 +361,7 @@ BarWidget {
     id: mailDrop
     pill: capsule
     bar: root.bar
+    skin: root.skinUrl
     open: root.boxOpen
     speaking: root.phase === "speaking"
     keyboardFor: mailBox
@@ -357,10 +393,11 @@ BarWidget {
     id: drop
     pill: capsule
     bar: root.bar
+    skin: root.skinUrl
     open: root.popupOpen
     speaking: root.phase === "speaking"
     contentHeight: column.implicitHeight
-    onDismissed: if (root.question === null) root.close()   // a question stays until Allow or Deny
+    onDismissed: { root.previewing = false; if (root.question === null) root.close() }   // a question stays until Allow or Deny
 
     face: PillFace {
       pill: root
@@ -408,6 +445,7 @@ BarWidget {
     id: settingsDrop
     pill: capsule
     bar: root.bar
+    skin: root.skinUrl
     open: root.settingsOpen
     keyboardFor: settingsCard
     contentWidth: Style.space(480)
@@ -428,6 +466,7 @@ BarWidget {
       folder: root.folder
       words: key => strings.t(key)
       onClosed: root.settingsOpen = false
+      onPreview: root.previewSkin()
     }
   }
 }

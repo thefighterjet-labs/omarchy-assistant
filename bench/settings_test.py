@@ -98,5 +98,26 @@ if os.path.exists(voices) and not os.environ.get("ASST_CI"):
     check("use-voice: a blend with an unknown voice is refused", run("use-voice", "am_michael", "0", "1", "xx_nobody", "0.3")[-1]["ok"], False)
     check("use-voice: voice and pitch saved together", (run("use-voice", "af_heart", "-2")[-1]["ok"], saved().get("voice"), saved().get("pitch")), (True, "af_heart", -2.0))
     check("show: tells the panel the pitch and its range", {k: run("show")[-1][k] for k in ("pitch", "pitchMax")}, {"pitch": -2.0, "pitchMax": 4.0})
+
+# Skins: built-in ones, the user's own from their folder, nothing else
+sk = os.path.join(home, ".config/omarchy-assistant/skins")
+check("skin: a built-in one is saved", (run("set", "skin", "omarchy")[-1]["ok"], saved().get("skin")), (True, "omarchy"))
+for bad in ("nope", "../../x", "/etc/passwd", "--help", "Template"):
+    check(f"skin: {bad!r} is refused", run("set", "skin", bad)[-1]["ok"], False)
+check("skin: refusals leave the file alone", saved().get("skin"), "omarchy")
+made = run("new-skin")[-1]
+check("new-skin: makes a copy of the template and picks it", (made["ok"], saved().get("skin"), os.path.exists(os.path.join(sk, "My skin.qml"))), (True, "My skin", True))
+check("new-skin: the copy is the template", open(os.path.join(sk, "My skin.qml")).read(), open(os.path.join(ROOT, "pill/skins/Template.qml")).read())
+open(os.path.join(sk, "My skin.qml"), "a").write("// mine\n")
+run("new-skin")
+check("new-skin: never overwrites, the next is numbered", (saved().get("skin"), open(os.path.join(sk, "My skin.qml")).read().endswith("// mine\n")), ("My skin 2", True))
+open(os.path.join(sk, "bad name!.qml"), "w").write("x"); open(os.path.join(sk, "liquid.qml"), "w").write("x"); open(os.path.join(sk, "notes.txt"), "w").write("x")
+shown = run("show")[-1]
+check("show: built-in skins, then the user's own", [(k["value"], k["own"]) for k in shown["skins"]],
+      [("liquid", False), ("omarchy", False), ("slide", False), ("pop", False), ("My skin", True), ("My skin 2", True)])
+check("show: the skin in use", shown["skin"], "My skin 2")
+check("skin: an own one is saved", (run("set", "skin", "My skin")[-1]["ok"], saved().get("skin")), (True, "My skin"))
+os.rename(os.path.join(sk, "My skin.qml"), os.path.join(sk, "gone.qml.bak"))
+check("load: a skin whose file is gone falls back to Liquid", run("show")[-1]["skin"], "liquid")
 print(f"{passed}/{total}")
 sys.exit(passed != total)

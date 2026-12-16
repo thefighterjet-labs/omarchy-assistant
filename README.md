@@ -102,6 +102,17 @@ The same settings are in `~/.config/omarchy-assistant/settings.json`, read when 
 
 Saying "stop telling me about my agents" turns agent news off.
 
+## Skins
+
+A skin draws the panels under the pill: answers, questions, typing, mail and settings. Pick one under **Settings → Look**:
+**Liquid** (the answer melts out of the pill, the default), **Omarchy** (the shell's own popup look and motion), **Slide** or **Pop**.
+**Preview** shows a made-up answer. Every skin takes its colours from your Omarchy theme, so changing the theme recolours it.
+
+**Make my own** copies [`pill/skins/Template.qml`](pill/skins/Template.qml) to `~/.config/omarchy-assistant/skins/My skin.qml`
+and opens it; the panel follows each time you save. The template says what a skin is given and must give back. A skin that fails
+to load is replaced by Liquid (the reason is in `journalctl --user -u omarchy-shell`, search `assistant: skin`). A skin is code
+that runs in the shell: the assistant loads them only from that folder, so use only skins you wrote or read.
+
 ## Privacy
 
 - Your voice goes to Superwhisper, in Offline mode only, and to the local model. It never leaves the computer; the assistant refuses to work if Superwhisper is set to a cloud mode.

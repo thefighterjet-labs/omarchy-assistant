@@ -3,6 +3,8 @@
    set model|voice|pitch|speed|language|research|news VALUE
    set feature FEATURE on|off   switch one thing the assistant can do (asst/features.py)
    set brain local|claude|codex | set brain-model haiku|sonnet|opus | set screen-cloud on|off   cloud answers (asst/brain.py)
+   new-skin   copy the skin template into your skins folder and pick it
+   set skin NAME   how the answer panel is drawn (pill/skins/, or your own in ~/.config/omarchy-assistant/skins/)
    set telugu on|off   answer in Telugu when spoken to in Telugu
    set speak-up on|off | set per-hour N   when it may speak on its own (asst/attention.py; no restart)
    use-voice VOICE PITCH [SPEED [BLEND MIX [LANGUAGE]]]   save the voice, its tuning and the language together (one restart); BLEND - is none
@@ -113,6 +115,8 @@ def show():
          gmail=os.path.exists(os.path.join(STATE, "gmail-keys.json")),
          brain=cfg["brain"], brainModel=cfg["brain_model"], screenCloud=cfg["screen_cloud"], brainModels=list(brain.CLAUDE_MODELS),
          brains=[{"value": k, "label": v, "found": brain.available(k)} for k, v in brain.ENGINES.items()],
+         skin=cfg["skin"], skinDir=settings.SKIN_DIR.replace(os.path.expanduser("~"), "~", 1),
+         skins=[{"value": k, "label": v, "own": False} for k, v in settings.SKINS.items()] + [{"value": n, "label": n, "own": True} for n in settings.own_skins()],
          speakUp=cfg["speak_up"], perHour=cfg["per_hour"], telugu=cfg["telugu"], teluguVoice=telugu.installed(),
          features=[{"id": f, "group": g, "label": label, "on": features.on(f, cfg["features"])} for f, g, label, _ in features.FEATURES])
 
@@ -206,6 +210,20 @@ def main(argv):
         write(screen_cloud=args[1] == "on"); restart()
         return emit(ok=True, say="Personal details are taken out before anything goes to the cloud." if args[1] == "on" else
                     "Questions go to the cloud as they are. Passwords, keys and card numbers are still taken out.")
+    if cmd == "new-skin" and not args:   # a copy of the template in the user's skins folder, picked, and opened to edit; nothing is overwritten
+        os.makedirs(settings.SKIN_DIR, exist_ok=True)
+        name = next(n for n in (f"My skin {i}" if i > 1 else "My skin" for i in range(1, 1000)) if not os.path.exists(os.path.join(settings.SKIN_DIR, n + ".qml")))
+        target = os.path.join(settings.SKIN_DIR, name + ".qml")
+        shutil.copyfile(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pill", "skins", "Template.qml"), target)
+        write(skin=name)
+        if not os.environ.get("ASST_NO_RESTART"):
+            subprocess.Popen(["xdg-open", target], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        return emit(ok=True, say=f"Made {name}.qml in your skins folder and picked it. Change the drawing at the bottom of the file; the panel follows when you save.")
+    if cmd == "set" and len(args) == 2 and args[0] == "skin":
+        if args[1] not in settings.SKINS and args[1] not in settings.own_skins():
+            return emit(ok=False, say="There is no skin by that name.")
+        write(skin=args[1])   # the pill watches the file: no restart
+        return emit(ok=True, say=f"Answers are drawn with {settings.SKINS.get(args[1], args[1])}.")
     if cmd == "set" and len(args) == 2 and args[0] == "telugu" and args[1] in ("on", "off"):
         write(telugu=args[1] == "on"); restart()
         return emit(ok=True, say="It answers in Telugu when you speak Telugu." if args[1] == "on" else "It answers in English, also when you speak Telugu.")

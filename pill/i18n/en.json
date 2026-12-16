@@ -76,5 +76,18 @@
   "brainMissing": "Not installed",
   "screenCloud": "Take personal details out before sending",
   "brainNote": "Only questions that need no action go to the cloud, through your own subscription; hearing and every action stay on this computer. Passwords, keys and card numbers are always taken out. If the cloud fails or your plan is nearly used up, the local model answers.",
-  "brainLocalNote": "Everything stays on this computer."
+  "brainLocalNote": "Everything stays on this computer.",
+  "tabLook": "Look",
+  "skin": "How answers are drawn",
+  "skinName": "Skin",
+  "skinOwn": "(yours)",
+  "skinAbout_liquid": "Liquid: the answer melts down out of the pill as one drop.",
+  "skinAbout_omarchy": "Omarchy: drawn like the shell's own popups, with the same corners, border and motion.",
+  "skinAbout_slide": "Slide: a plain card slides down from under the bar.",
+  "skinAbout_pop": "Pop: the card grows out of the pill with a small bounce.",
+  "skinAbout_own": "Your own skin, from your skins folder.",
+  "skinPreview": "Preview",
+  "skinMake": "Make my own",
+  "skinNote": "Every skin takes its colours from your Omarchy theme. Your own skins are QML files in %1; Make my own copies a template there to start from. A skin is code that runs in the shell, so use only ones you wrote or read.",
+  "skinPreviewText": "This is how answers look with this skin. Change your Omarchy theme and the colours follow."
 }
