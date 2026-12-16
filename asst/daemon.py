@@ -14,7 +14,7 @@ sys.path.insert(0, ROOT)
 from asst import gmail, background, controls, files, mic, music, notes, pc, reminders, watcher  # noqa: E402
 from asst.gate import Gate
 from asst.research import Research, verify  # noqa: E402
-from asst import settings  # noqa: E402
+from asst import settings, speech  # noqa: E402
 from asst.keep import KEEP  # noqa: E402
 from asst.memory import FORGOT, KINDS, SMALL, added, listed, pieces, discreet, Memory  # noqa: E402
 from asst.tools import SCHEMAS, TIER, ACT, QUICK, PREPARE, describe, execute  # noqa: E402
@@ -25,6 +25,7 @@ STATE = os.path.join(RUN, "state.json")
 LOG = os.path.join(settings.STATE, "turns.jsonl")
 MODEL = os.environ.get("ASST_MODEL") or settings.get("model")  # gemma4:e4b-it-qat with an 8192-token window: ollama create gemma4-asst -f asst/Modelfile
 VOICE = settings.get("voice")
+PITCH = settings.get("pitch")
 MUTE = os.environ.get("ASST_MUTE") == "1"
 TEST = os.environ.get("ASST_TEST") == "1"  # acceptance runs: no background jobs, no memory read or written
 CONFIRM_TIMEOUT_S = 30
@@ -982,7 +983,7 @@ class Assistant:
         def produce():  # synthesise the next chunk while the loop below plays this one
             try:
                 for c in chunks(text):
-                    q.put(self.tts.create(c, voice=VOICE, lang="en-us"))
+                    q.put(speech.make(self.tts, c, VOICE, semitones=PITCH))
             except Exception as e:
                 q.put(e)
             q.put(None)

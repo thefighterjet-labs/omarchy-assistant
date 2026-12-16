@@ -18,6 +18,8 @@ Item {
   property string status: ""
   property bool busy: change.running
   property int voiceAt: 0                 // the voice being looked at; saved only with Use
+  property real pitchAt: 0                // the pitch being tried, in semitones; saved only with Use
+  readonly property real pitchMax: info ? info.pitchMax : 4
   readonly property color ink: Commons.Color.popups.text
   readonly property var voices: info ? info.voices : []
   readonly property var looking: voices.length ? voices[Math.max(0, Math.min(voiceAt, voices.length - 1))] : null
@@ -50,6 +52,7 @@ Item {
           card.info = d
           const i = d.voices.findIndex(v => v.value === d.voice)
           card.voiceAt = i >= 0 ? i : 0
+          card.pitchAt = d.pitch || 0
         } catch (e) { card.status = card.words("settingsUnreadable") }
       }
     }
@@ -134,13 +137,29 @@ Item {
         text: card.looking ? card.looking.label : ""
       }
       Button { text: "›"; bordered: true; enabled: !card.busy; onClicked: card.voiceAt = (card.voiceAt + 1) % card.voices.length }
-      Button { text: card.words("hear"); bordered: true; enabled: !card.busy && !!card.looking; onClicked: card.run(["hear", card.looking.value]) }
+      Button { text: card.words("hear"); bordered: true; enabled: !card.busy && !!card.looking; onClicked: card.run(["hear", card.looking.value, String(card.pitchAt)]) }
       Button {
-        text: card.looking && card.info && card.looking.value === card.info.voice ? card.words("inUse") : card.words("use")
+        readonly property bool same: !!card.looking && !!card.info && card.looking.value === card.info.voice && card.pitchAt === card.info.pitch
+        text: same ? card.words("inUse") : card.words("use")
         bordered: true
-        enabled: !card.busy && !!card.looking && card.looking.value !== card.info.voice
-        onClicked: card.run(["set", "voice", card.looking.value])
+        enabled: !card.busy && !!card.looking && !same
+        onClicked: card.run(["use-voice", card.looking.value, String(card.pitchAt)])
       }
+    }
+    Row {
+      visible: !!card.info && card.voices.length > 0
+      spacing: Style.space(6)
+      Line { width: Style.space(60); height: parent.height; verticalAlignment: Text.AlignVCenter; text: card.words("pitch") }
+      Button { text: "−"; bordered: true; enabled: !card.busy && card.pitchAt > -card.pitchMax; onClicked: card.pitchAt -= 1 }
+      Line {
+        width: Style.space(110)
+        height: parent.height
+        verticalAlignment: Text.AlignVCenter
+        horizontalAlignment: Text.AlignHCenter
+        text: card.pitchAt === 0 ? card.words("pitchNormal") : card.words(card.pitchAt > 0 ? "pitchUp" : "pitchDown").arg(Math.abs(card.pitchAt))
+      }
+      Button { text: "+"; bordered: true; enabled: !card.busy && card.pitchAt < card.pitchMax; onClicked: card.pitchAt += 1 }
+      Button { text: card.words("reset"); bordered: true; enabled: !card.busy && card.pitchAt !== 0; onClicked: card.pitchAt = 0 }
     }
 
     // ---- web research

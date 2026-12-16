@@ -9,6 +9,7 @@ DEFAULTS = {
     "model": "gemma4-asst",            # the Ollama model that hears and answers; it must take audio and tools
     "embed_model": "nomic-embed-text", # searches the conversation history
     "voice": "am_michael",             # a Kokoro voice
+    "pitch": 0.0,                      # semitones up or down from the voice's own (asst/speech.py)
     "research": "claude",              # claude, codex, local or off: who does web research in the background
 }
 CHOICES = {"research": ("claude", "codex", "local", "off")}
@@ -19,7 +20,11 @@ def load():
         mine = json.load(open(PATH))
     except (OSError, ValueError):
         mine = {}
-    out = {**DEFAULTS, **{k: v for k, v in mine.items() if k in DEFAULTS and isinstance(v, str) and v.strip()}}
+    out = {**DEFAULTS, **{k: v for k, v in mine.items() if k in DEFAULTS and isinstance(v, str) and v.strip() and isinstance(DEFAULTS[k], str)}}
+    from asst.speech import pitch   # numbers are checked by their own rule; a bad one keeps the default
+    out["pitch"] = pitch(mine.get("pitch", DEFAULTS["pitch"]))
+    if out["pitch"] is None:
+        out["pitch"] = DEFAULTS["pitch"]
     for k, ok in CHOICES.items():
         if out[k] not in ok:
             out[k] = DEFAULTS[k]

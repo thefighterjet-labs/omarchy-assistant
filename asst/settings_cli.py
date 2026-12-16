@@ -1,14 +1,15 @@
 """What the settings panel runs. Every value is checked here, whatever sent it; the pill only passes words as arguments.
    show                      everything the panel needs, as JSON
-   set model|voice|research|news VALUE
+   set model|voice|pitch|research|news VALUE
+   use-voice VOICE PITCH     save the voice and its pitch together (one restart)
    pull MODEL                download a model, then use it (prints progress lines)
-   hear VOICE                say a sentence in that voice
+   hear VOICE [PITCH]        say a sentence in that voice, at that pitch
 Every change prints JSON lines: {"say": ...} while it works, then {"ok": true|false, "say": ...}."""
 import json, os, shutil, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from asst import models, settings  # noqa: E402
+from asst import models, settings, speech  # noqa: E402
 
 STATE = settings.STATE
 NEWS = os.path.join(STATE, "agent-news.json")   # the same file the assistant switches when you say "stop telling me about my agents"
@@ -34,6 +35,10 @@ KIND = {"af": "American woman", "am": "American man", "bf": "British woman", "bm
 
 def voice_label(v):
     return f"{v[3:].capitalize()}, {KIND.get(v[:2], 'voice')}"
+
+
+def pitch_words(p):
+    return "normal pitch" if p == 0 else f"{abs(p):g} semitone{'' if abs(p) == 1 else 's'} {'higher' if p > 0 else 'lower'}"
 
 
 def news_on():
@@ -66,7 +71,7 @@ def show():
     ms, why = model_list(cfg)
     if not any(m["inUse"] for m in ms):   # set by hand, or an older install
         ms.insert(0, {"base": cfg["model"], "name": cfg["model"], "size_gb": 0, "note": "Set by hand", "installed": True, "ok": True, "inUse": True})
-    emit(model=cfg["model"], models=ms, modelsProblem=why, voice=cfg["voice"], voices=[{"value": v, "label": voice_label(v)} for v in voices()], research=cfg["research"],
+    emit(model=cfg["model"], models=ms, modelsProblem=why, voice=cfg["voice"], pitch=cfg["pitch"], pitchMax=speech.PITCH_MAX, voices=[{"value": v, "label": voice_label(v)} for v in voices()], research=cfg["research"],
          agents=[{"value": k, "label": v, "found": k in ("local", "off") or bool(shutil.which(k))} for k, v in AGENTS.items()],
          news=news_on(), calendar=os.path.exists(os.path.join(STATE, "calendar-links.json")),
          gmail=os.path.exists(os.path.join(STATE, "gmail-keys.json")))
@@ -123,6 +128,10 @@ def main(argv):
             if value not in voices():
                 return emit(ok=False, say="There's no such voice.")
             write(voice=value); restart(); return emit(ok=True, say=f"The voice is now {value}.")
+        if what == "pitch":
+            if speech.pitch(value) is None:
+                return emit(ok=False, say=f"Pitch is a number of semitones from -{speech.PITCH_MAX:g} to {speech.PITCH_MAX:g}.")
+            write(pitch=speech.pitch(value)); restart(); return emit(ok=True, say=f"The pitch is now {pitch_words(speech.pitch(value))}.")
         if what == "research":
             if value not in settings.CHOICES["research"]:
                 return emit(ok=False, say="That isn't one of the choices.")
@@ -133,6 +142,14 @@ def main(argv):
                 json.dump({"on": value == "on"}, f)
             os.replace(NEWS + ".tmp", NEWS)
             return emit(ok=True, say="Agent news is on." if value == "on" else "Agent news is off.")
+    if cmd == "use-voice" and len(args) == 2:
+        voice, p = args[0], speech.pitch(args[1])
+        if voice not in voices():
+            return emit(ok=False, say="There's no such voice.")
+        if p is None:
+            return emit(ok=False, say=f"Pitch is a number of semitones from -{speech.PITCH_MAX:g} to {speech.PITCH_MAX:g}.")
+        write(voice=voice, pitch=p); restart()
+        return emit(ok=True, say=f"The voice is now {voice_label(voice)}, {pitch_words(p)}.")
     if cmd == "pull" and len(args) == 1:
         base = args[0]
         if not models.NAME.match(base):
@@ -147,11 +164,14 @@ def main(argv):
         except (OSError, ValueError) as e:
             return emit(ok=False, say=f"The download failed: {e}")
         return use_model(base)
-    if cmd == "hear" and len(args) == 1:
+    if cmd == "hear" and len(args) in (1, 2):
         if args[0] not in voices():
             return emit(ok=False, say="There's no such voice.")
+        p = speech.pitch(args[1]) if len(args) == 2 else settings.get("pitch")
+        if p is None:
+            return emit(ok=False, say=f"Pitch is a number of semitones from -{speech.PITCH_MAX:g} to {speech.PITCH_MAX:g}.")
         from kokoro_onnx import Kokoro
-        audio, rate = Kokoro(settings.voice_file("kokoro-v1.0.int8.onnx", ROOT), settings.voice_file("voices-v1.0.bin", ROOT)).create(SAMPLE, voice=args[0])
+        audio, rate = speech.make(Kokoro(settings.voice_file("kokoro-v1.0.int8.onnx", ROOT), settings.voice_file("voices-v1.0.bin", ROOT)), SAMPLE, args[0], semitones=p)
         subprocess.run(["pw-play", "--raw", "--rate", str(rate), "--channels", "1", "--format", "f32", "-"], input=audio.astype("float32").tobytes())
         return emit(ok=True, say="")
     emit(ok=False, say="Unknown settings command."); return 2
