@@ -2,11 +2,12 @@
    show                      everything the panel needs, as JSON
    set model|voice|pitch|speed|language|research|news VALUE
    set feature FEATURE on|off   switch one thing the assistant can do (asst/features.py)
+   set speak-up on|off | set quiet FROM TO | set per-hour N   when it may speak on its own (asst/attention.py; no restart)
    use-voice VOICE PITCH [SPEED [BLEND MIX [LANGUAGE]]]   save the voice, its tuning and the language together (one restart); BLEND - is none
    pull MODEL                download a model, then use it (prints progress lines)
    hear VOICE [PITCH [SPEED [BLEND MIX [LANGUAGE]]]]      say a sentence in that voice, tuned so, in that language
 Every change prints JSON lines: {"say": ...} while it works, then {"ok": true|false, "say": ...}."""
-import json, os, shutil, subprocess, sys
+import json, os, re, shutil, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -108,6 +109,7 @@ def show():
          agents=[{"value": k, "label": v, "found": k in ("local", "off") or bool(shutil.which(k))} for k, v in AGENTS.items()],
          news=news_on(), calendar=os.path.exists(os.path.join(STATE, "calendar-links.json")),
          gmail=os.path.exists(os.path.join(STATE, "gmail-keys.json")),
+         speakUp=cfg["speak_up"], quietFrom=cfg["quiet_from"], quietTo=cfg["quiet_to"], perHour=cfg["per_hour"],
          features=[{"id": f, "group": g, "label": label, "on": features.on(f, cfg["features"])} for f, g, label, _ in features.FEATURES])
 
 
@@ -184,6 +186,20 @@ def main(argv):
                 json.dump({"on": value == "on"}, f)
             os.replace(NEWS + ".tmp", NEWS)
             return emit(ok=True, say="Agent news is on." if value == "on" else "Agent news is off.")
+    if cmd == "set" and len(args) == 2 and args[0] == "speak-up" and args[1] in ("on", "off"):
+        write(speak_up=args[1] == "on")   # read for each thing it might say, so no restart
+        return emit(ok=True, say="It may speak up on its own." if args[1] == "on" else "It won't speak up on its own; you'll still get notifications.")
+    if cmd == "set" and len(args) == 3 and args[0] == "quiet":
+        a, b = (int(x) if re.fullmatch(r"[0-9]{1,2}", x) else -1 for x in args[1:])
+        if not (0 <= a <= 23 and 0 <= b <= 23):
+            return emit(ok=False, say="Quiet hours are two hours of the day, 0 to 23.")
+        write(quiet_from=a, quiet_to=b)
+        return emit(ok=True, say="No quiet hours." if a == b else f"Quiet from {a}:00 to {b}:00.")
+    if cmd == "set" and len(args) == 2 and args[0] == "per-hour":
+        if not (re.fullmatch(r"[0-9]{1,2}", args[1]) and int(args[1]) <= 20):
+            return emit(ok=False, say="That is a number from 0 to 20.")
+        write(per_hour=int(args[1]))
+        return emit(ok=True, say=f"At most {int(args[1])} agent news an hour said aloud.")
     if cmd == "set" and len(args) == 3 and args[0] == "feature":
         f, value = args[1], args[2]
         if f not in features.IDS or value not in ("on", "off"):

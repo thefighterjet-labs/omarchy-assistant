@@ -133,7 +133,8 @@ Item {
     ButtonGroup {
       visible: !!card.info
       options: [{ value: "voice", label: card.words("tabVoice") }, { value: "model", label: card.words("tabModel") },
-                { value: "features", label: card.words("tabFeatures") }, { value: "connections", label: card.words("tabConnections") }]
+                { value: "features", label: card.words("tabFeatures") },
+                { value: "speaking", label: card.words("tabSpeaking") }, { value: "connections", label: card.words("tabConnections") }]
       value: card.tab
       onChanged: v => card.tab = v
     }
@@ -269,8 +270,52 @@ Item {
         }
       }
     }
+    Line { visible: card.at("features") && card.flag("research"); text: card.words("researchBy") }
+    ButtonGroup {
+      visible: card.at("features") && card.flag("research")
+      enabled: !card.busy
+      options: card.info ? card.info.agents.map(a => ({ value: a.value, label: a.label, tooltip: a.found ? "" : card.words("notInstalled") })) : []
+      value: card.info ? card.info.research : ""
+      onChanged: v => card.run(["set", "research", v])
+    }
+
+    // ---- speaking up on its own (asst/attention.py): saved at once, no restart
     Item {
-      visible: card.at("features") && card.flag("agents")
+      visible: card.at("speaking")
+      width: column.width
+      height: speakUp.implicitHeight
+      Line { anchors.left: parent.left; anchors.right: speakUp.left; anchors.verticalCenter: parent.verticalCenter; text: card.words("speakUp") }
+      ToggleSwitch {
+        id: speakUp
+        anchors.right: parent.right
+        checked: !!card.info && card.info.speakUp
+        busy: card.busy
+        onToggled: card.run(["set", "speak-up", checked ? "off" : "on"])
+      }
+    }
+    Line { visible: card.at("speaking") && card.info.speakUp; width: column.width; wrapMode: Text.Wrap; elide: Text.ElideNone; opacity: 0.7; text: card.words("speakUpNote") }
+    Row {
+      visible: card.at("speaking") && card.info.speakUp
+      spacing: Style.space(6)
+      RowLabel { width: Style.space(120); text: card.words("quietFrom") }
+      Step { text: "−"; enabled: !card.busy; onClicked: card.run(["set", "quiet", String((card.info.quietFrom + 23) % 24), String(card.info.quietTo)]) }
+      Middle { width: Style.space(50); text: card.info ? card.info.quietFrom + ":00" : "" }
+      Step { text: "+"; enabled: !card.busy; onClicked: card.run(["set", "quiet", String((card.info.quietFrom + 1) % 24), String(card.info.quietTo)]) }
+      Middle { width: Style.space(30); text: card.words("to") }
+      Step { text: "−"; enabled: !card.busy; onClicked: card.run(["set", "quiet", String(card.info.quietFrom), String((card.info.quietTo + 23) % 24)]) }
+      Middle { width: Style.space(50); text: card.info ? card.info.quietTo + ":00" : "" }
+      Step { text: "+"; enabled: !card.busy; onClicked: card.run(["set", "quiet", String(card.info.quietFrom), String((card.info.quietTo + 1) % 24)]) }
+    }
+    Row {
+      visible: card.at("speaking") && card.info.speakUp
+      spacing: Style.space(6)
+      RowLabel { width: Style.space(120); text: card.words("perHour") }
+      Step { text: "−"; enabled: !card.busy && !!card.info && card.info.perHour > 0; onClicked: card.run(["set", "per-hour", String(card.info.perHour - 1)]) }
+      Middle { width: Style.space(50); text: card.info ? String(card.info.perHour) : "" }
+      Step { text: "+"; enabled: !card.busy && !!card.info && card.info.perHour < 20; onClicked: card.run(["set", "per-hour", String(card.info.perHour + 1)]) }
+    }
+    Item {
+      visible: card.at("speaking") && card.flag("agents") && card.info.speakUp
       width: column.width
       height: news.implicitHeight
       Line {
@@ -286,14 +331,6 @@ Item {
         busy: card.busy
         onToggled: card.run(["set", "news", checked ? "off" : "on"])
       }
-    }
-    Line { visible: card.at("features") && card.flag("research"); text: card.words("researchBy") }
-    ButtonGroup {
-      visible: card.at("features") && card.flag("research")
-      enabled: !card.busy
-      options: card.info ? card.info.agents.map(a => ({ value: a.value, label: a.label, tooltip: a.found ? "" : card.words("notInstalled") })) : []
-      value: card.info ? card.info.research : ""
-      onChanged: v => card.run(["set", "research", v])
     }
 
     // ---- connections, read only

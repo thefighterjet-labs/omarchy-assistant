@@ -15,6 +15,9 @@ DEFAULTS = {
     "blend_mix": 0.0,                  # how much of it: 0 to 0.9
     "language": "en-us",               # the language replies are in and read in; speech.LANGUAGES
     "research": "claude",              # claude, codex, local or off: who does web research in the background
+    "speak_up": True,                  # may it speak on its own (reminders, finished research, agent news)? asst/attention.py
+    "quiet_from": 22, "quiet_to": 8,   # hours with nothing said on its own, except reminders
+    "per_hour": 3,                     # agent news said aloud per hour at most; the rest only as notifications
     "features": {},                    # {feature: false} switches one off; see asst/features.py. Missing means on
 }
 CHOICES = {"research": ("claude", "codex", "local", "off"), "language": ("en-us", "en-gb", "es", "fr-fr", "hi", "it", "pt-br", "cmn")}
@@ -32,6 +35,12 @@ def load():
     for k, check in (("pitch", speech.pitch), ("speed", speech.speed), ("blend_mix", speech.mix)):
         v = check(mine.get(k, DEFAULTS[k]))
         out[k] = DEFAULTS[k] if v is None else v
+    from asst.attention import hour
+    out["speak_up"] = mine.get("speak_up", True) is not False
+    for k in ("quiet_from", "quiet_to"):
+        out[k] = DEFAULTS[k] if hour(mine.get(k)) is None else mine[k]
+    n = mine.get("per_hour")
+    out["per_hour"] = n if isinstance(n, int) and not isinstance(n, bool) and 0 <= n <= 20 else DEFAULTS["per_hour"]
     for k, ok in CHOICES.items():
         if out[k] not in ok:
             out[k] = DEFAULTS[k]

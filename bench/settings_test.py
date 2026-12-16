@@ -72,6 +72,17 @@ check("use-voice: a blend amount over 0.9 is refused", run("use-voice", "am_mich
 check("use-voice: a blend without an amount is refused", run("use-voice", "am_michael", "0", "1", "bf_emma")[-1]["ok"], False)
 check("use-voice: an unknown language is refused", run("use-voice", "am_michael", "0", "1", "-", "0", "klingon")[-1]["ok"], False)
 check("use-voice: too many words", run("use-voice", "am_michael", "0", "1", "-", "0", "es", "x")[-1]["ok"], False)
+check("speak-up: off saved", (run("set", "speak-up", "off")[-1]["ok"], saved().get("speak_up")), (True, False))
+check("quiet hours: saved", (run("set", "quiet", "23", "7")[-1]["ok"], saved().get("quiet_from"), saved().get("quiet_to")), (True, 23, 7))
+check("per-hour: saved", (run("set", "per-hour", "5")[-1]["ok"], saved().get("per_hour")), (True, 5))
+for bad in (("speak-up", "maybe"), ("quiet", "24", "7"), ("quiet", "-1", "7"), ("quiet", "²", "7"), ("quiet", "7"), ("per-hour", "21"), ("per-hour", "-3"), ("per-hour", "3; rm")):
+    check(f"speaking up: {bad!r} is refused", run("set", *bad)[-1]["ok"], False)
+check("speaking up: refusals leave the file alone", (saved().get("quiet_from"), saved().get("per_hour"), saved().get("speak_up")), (23, 5, False))
+shown = run("show")[-1]
+check("show: the speaking-up settings", (shown["speakUp"], shown["quietFrom"], shown["quietTo"], shown["perHour"]), (False, 23, 7, 5))
+open(os.path.join(home, ".config/omarchy-assistant/settings.json"), "w").write('{"speak_up": "no", "quiet_from": 30, "per_hour": true}')
+load = subprocess.run([sys.executable, "-c", "from asst import settings; c = settings.load(); print(c['speak_up'], c['quiet_from'], c['per_hour'])"], cwd=ROOT, env=env, capture_output=True, text=True).stdout.strip()
+check("load: bad speaking-up values fall back", load, "True 22 3")
 voices = os.path.join(env["XDG_DATA_HOME"], "omarchy-assistant/voice/voices-v1.0.bin")
 if os.path.exists(voices) and not os.environ.get("ASST_CI"):
     check("voice: a real one is saved", (run("set", "voice", "bf_emma")[-1]["ok"], saved().get("voice")), (True, "bf_emma"))

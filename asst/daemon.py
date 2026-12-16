@@ -14,7 +14,7 @@ sys.path.insert(0, ROOT)
 from asst import gmail, background, controls, files, mic, music, notes, pc, reminders, watcher  # noqa: E402
 from asst.gate import Gate
 from asst.research import Research, verify  # noqa: E402
-from asst import features, settings, speech  # noqa: E402
+from asst import attention, features, settings, speech  # noqa: E402
 from asst.keep import KEEP  # noqa: E402
 from asst.memory import FORGOT, KINDS, SMALL, added, listed, pieces, discreet, Memory  # noqa: E402
 from asst.tools import SCHEMAS, TIER, ACT, QUICK, PREPARE, describe, execute  # noqa: E402
@@ -61,6 +61,7 @@ NAMED = {"add_todo": "text", "save_note": "text", "set_reminder": "message", "ed
 MAX_CALLS = 5  # "any mail, to-dos, events?" is three; each action that changes something still asks on its own
 CHECKS = {"mail": ("read_email", {"how": "tell"}), "to-dos": ("list_todos", {}), "calendar": ("calendar_events", {}), "reminders": ("list_reminders", {}), "weather": ("weather", {})}
 MAIL_ALOUD = "If they ask what is new, name who each personal mail is from and what it is about. Only if they ask you to read a mail out, say its whole message in up to ten sentences, without signature, address and legal text. "
+attention.LOG = os.path.join(settings.STATE, "attention.jsonl")  # every decision to speak up or not, with its reason
 ESC_S = 0.6  # two Esc presses this close together stop the assistant
 MAX_REC_S = 120  # the microphone never stays open longer than this, whatever happens to the key
 
@@ -230,6 +231,7 @@ class Assistant:
             os.truncate(self.wav, 0)
         self.gate = Gate(os.path.join(RUN, "approve.sock"), timeout=CONFIRM_TIMEOUT_S); self.gate.on_box = self.on_box
         self.jobs = []; self.speak_lock = threading.Lock(); self.mem = Memory()
+        self.attention = attention.Attention(settings.load, lambda: bool(self.rec or getattr(self, "in_turn", False)), self.say_unasked)
         music.choose = self.choose_song
         if TEST:
             self.mem.remember = lambda fact: None  # "remember that…" is one of the test lines
@@ -834,7 +836,7 @@ class Assistant:
         subprocess.run(["notify-send", "-a", "Assistant", task[:80], body + ("\n\n" + "\n".join(sources[:5]) if sources else "")])
         self.jobs = [j for j in self.jobs if j != f"Looking into: {task}"]
         self.mem.add(f"(background job) {task}", body, kind="job")
-        self.speak(body or "The background search found nothing.", time.perf_counter(), {"input": "background", "engine": engine, "task": task})
+        self.attention.announce("research", body or "The background search found nothing.", {"engine": engine, "task": task})
 
     def look(self, image, question, what="a screenshot of my screen"):
         img = base64.b64encode(open(image, "rb").read()).decode()
@@ -983,20 +985,17 @@ class Assistant:
 
     # ---- speech out -----------------------------------------------------------
     def say_reminder(self, text):
-        def later():  # not into an open microphone or over a conversation
-            while self.rec or getattr(self, "in_turn", False):
-                time.sleep(0.2)
-            self.speak(text, time.perf_counter(), {"input": "reminder", "reply": text})
-        threading.Thread(target=later, daemon=True).start()
+        threading.Thread(target=self.attention.announce, args=("reminder", text), daemon=True).start()
 
     def say_news(self, text):
-        """About a coding agent. The notification is there anyway, so it is only said if that disturbs nobody."""
-        def later():
-            while self.rec or getattr(self, "in_turn", False):
-                time.sleep(0.2)
-            if watcher.calm():
-                self.speak(text, time.perf_counter(), {"input": "agent", "reply": text})
-        threading.Thread(target=later, daemon=True).start()
+        """About a coding agent. The notification is there anyway."""
+        threading.Thread(target=self.attention.announce, args=("agent", text), daemon=True).start()
+
+    def say_unasked(self, kind, text, timing):
+        """What attention.py decided to say. Not into an open microphone or over a conversation: it checked, but that can change."""
+        while self.rec or getattr(self, "in_turn", False):
+            time.sleep(0.2)
+        self.speak(text, time.perf_counter(), {"input": kind, "reply": text, **timing})
 
     def speak(self, text, t0, timing):
         with self.speak_lock:  # a finished background job waits for the current reply

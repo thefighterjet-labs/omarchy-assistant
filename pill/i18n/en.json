@@ -63,5 +63,11 @@
   "speed": "Speed",
   "times": "%1×",
   "blend": "Blend",
-  "blendNone": "No blend"
+  "blendNone": "No blend",
+  "speakUp": "Speak up on its own",
+  "speakUpNote": "Reminders, finished research and coding-agent news are said aloud, but only with headphones on, never while you talk to it, are in a call or watch something full screen, and not in quiet hours (reminders still are). Everything also comes as a notification.",
+  "quietFrom": "Quiet hours",
+  "to": "to",
+  "perHour": "News per hour",
+  "tabSpeaking": "Speaking up"
 }

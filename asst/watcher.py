@@ -25,17 +25,6 @@ def switch(on):
     os.replace(SETTING + ".tmp", SETTING); return is_on() is on
 
 
-def calm():
-    """May it speak? Not into a call or a dictation, and not with Do Not Disturb on."""
-    try:
-        real = {s["index"] for s in mic._list("sources") if not s.get("monitor_source") and s.get("properties", {}).get("device.class") != "monitor"}
-        if any(o.get("source") in real for o in mic._list("source-outputs")):
-            return False
-        return subprocess.run(["omarchy", "shell", "notifications", "isDnd"], capture_output=True, text=True, timeout=4).stdout.strip() != "on"
-    except Exception:
-        return False
-
-
 class Agents:
     """What every terminal is doing, from Herdr's events."""
     def __init__(self):
