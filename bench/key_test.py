@@ -29,7 +29,7 @@ class Voice:
 
 
 def new(think=0.2):
-    a = D.Assistant.__new__(D.Assistant); a.wav = os.path.join(D.RUN, "ptt.wav"); a.speak_lock = threading.Lock(); a.jobs = []; a.tts = Voice(); a.said = []; a.key = threading.Lock(); a.mine = threading.local(); a.transcribe = lambda p: "x"
+    a = D.Assistant.__new__(D.Assistant); a.wav = os.path.join(D.RUN, "ptt.wav"); a.speak_lock = threading.Lock(); a.jobs = []; a.tts = Voice(); a.voice = "am_michael"; a.said = []; a.key = threading.Lock(); a.mine = threading.local(); a.transcribe = lambda p: "x"
 
     def handle(audio, t0, timing, heard, th):
         n = a.mine.turn; time.sleep(think); a.set_state("thinking"); a.speak(f"Answer {n}. " * 3, t0, timing); a.said.append((n, not timing.get("interrupted"))); return timing

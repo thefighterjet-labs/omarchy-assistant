@@ -10,10 +10,14 @@ DEFAULTS = {
     "embed_model": "nomic-embed-text", # searches the conversation history
     "voice": "am_michael",             # a Kokoro voice
     "pitch": 0.0,                      # semitones up or down from the voice's own (asst/speech.py)
+    "speed": 1.0,                      # 0.7 to 1.5 times the voice's own
+    "blend": "",                       # a second Kokoro voice mixed into the first, or none
+    "blend_mix": 0.0,                  # how much of it: 0 to 0.9
+    "language": "en-us",               # the language replies are in and read in; speech.LANGUAGES
     "research": "claude",              # claude, codex, local or off: who does web research in the background
     "features": {},                    # {feature: false} switches one off; see asst/features.py. Missing means on
 }
-CHOICES = {"research": ("claude", "codex", "local", "off")}
+CHOICES = {"research": ("claude", "codex", "local", "off"), "language": ("en-us", "en-gb", "es", "fr-fr", "hi", "it", "pt-br", "cmn")}
 
 
 def load():
@@ -22,12 +26,12 @@ def load():
     except (OSError, ValueError):
         mine = {}
     out = {**DEFAULTS, **{k: v for k, v in mine.items() if k in DEFAULTS and isinstance(v, str) and v.strip() and isinstance(DEFAULTS[k], str)}}
-    from asst.speech import pitch   # numbers are checked by their own rule; a bad one keeps the default
     from asst.features import clean
     out["features"] = clean(mine.get("features"))
-    out["pitch"] = pitch(mine.get("pitch", DEFAULTS["pitch"]))
-    if out["pitch"] is None:
-        out["pitch"] = DEFAULTS["pitch"]
+    from asst import speech   # numbers are checked by their own rule; a bad one keeps the default
+    for k, check in (("pitch", speech.pitch), ("speed", speech.speed), ("blend_mix", speech.mix)):
+        v = check(mine.get(k, DEFAULTS[k]))
+        out[k] = DEFAULTS[k] if v is None else v
     for k, ok in CHOICES.items():
         if out[k] not in ok:
             out[k] = DEFAULTS[k]

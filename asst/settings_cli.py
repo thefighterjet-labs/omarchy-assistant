@@ -1,10 +1,10 @@
 """What the settings panel runs. Every value is checked here, whatever sent it; the pill only passes words as arguments.
    show                      everything the panel needs, as JSON
-   set model|voice|pitch|research|news VALUE
+   set model|voice|pitch|speed|language|research|news VALUE
    set feature FEATURE on|off   switch one thing the assistant can do (asst/features.py)
-   use-voice VOICE PITCH     save the voice and its pitch together (one restart)
+   use-voice VOICE PITCH [SPEED [BLEND MIX [LANGUAGE]]]   save the voice, its tuning and the language together (one restart); BLEND - is none
    pull MODEL                download a model, then use it (prints progress lines)
-   hear VOICE [PITCH]        say a sentence in that voice, at that pitch
+   hear VOICE [PITCH [SPEED [BLEND MIX [LANGUAGE]]]]      say a sentence in that voice, tuned so, in that language
 Every change prints JSON lines: {"say": ...} while it works, then {"ok": true|false, "say": ...}."""
 import json, os, shutil, subprocess, sys
 
@@ -15,7 +15,10 @@ from asst import features, models, settings, speech  # noqa: E402
 STATE = settings.STATE
 NEWS = os.path.join(STATE, "agent-news.json")   # the same file the assistant switches when you say "stop telling me about my agents"
 AGENTS = {"claude": "Claude", "codex": "Codex", "local": "Local model", "off": "Off"}
-SAMPLE = "Hi, this is how I sound. Hold Super and Z, and ask me anything."
+SAMPLE = {"en-us": "Hi, this is how I sound. Hold Super and Z, and ask me anything.", "en-gb": "Hi, this is how I sound. Hold Super and Z, and ask me anything.",
+          "es": "Hola, así es como sueno. Mantén Super y Z, y pregúntame lo que quieras.", "fr-fr": "Bonjour, voici ma voix. Maintenez Super et Z, et demandez-moi ce que vous voulez.",
+          "hi": "नमस्ते, मेरी आवाज़ ऐसी है। सुपर और ज़ेड दबाकर रखें, और कुछ भी पूछें।", "it": "Ciao, ecco come suono. Tieni premuti Super e Z, e chiedimi quello che vuoi.",
+          "pt-br": "Olá, é assim que eu soo. Segure Super e Z, e me pergunte o que quiser.", "cmn": "你好，这是我的声音。按住 Super 和 Z，问我任何问题。"}
 
 
 def emit(**d):
@@ -28,14 +31,40 @@ def voices():
         names = np.load(settings.voice_file("voices-v1.0.bin", ROOT)).files
     except (OSError, ValueError, ImportError):
         return [settings.get("voice")]
-    return sorted(n for n in names if n[:3] in ("af_", "am_", "bf_", "bm_"))   # the English voices; the assistant speaks English
+    return sorted(n for n in names if n[:1] in speech.VOICE_LANG and n[1:3] in ("f_", "m_"))   # every voice can speak every language
 
 
-KIND = {"af": "American woman", "am": "American man", "bf": "British woman", "bm": "British man"}
+PEOPLE = {"a": "American", "b": "British", "e": "Spanish", "f": "French", "h": "Hindi", "i": "Italian", "j": "Japanese", "p": "Brazilian", "z": "Chinese"}
 
 
 def voice_label(v):
-    return f"{v[3:].capitalize()}, {KIND.get(v[:2], 'voice')}"
+    return f"{v[3:].capitalize()}, {PEOPLE.get(v[0], '')} {'woman' if v[1] == 'f' else 'man'}"
+
+
+def voice_order(vs, language):
+    """The voices of the chosen language first, so the first ones offered sound native."""
+    return sorted(vs, key=lambda v: (speech.VOICE_LANG.get(v[0]) != language, v))
+
+
+def tuning(args):
+    """[pitch, speed, blend, mix, language] from the words after a voice, or a sentence saying what is wrong. Missing ones keep what is saved."""
+    cfg = settings.load()
+    p = speech.pitch(args[0]) if len(args) > 0 else cfg["pitch"]
+    v = speech.speed(args[1]) if len(args) > 1 else cfg["speed"]
+    b, m = (args[2], speech.mix(args[3])) if len(args) > 3 else (cfg["blend"], cfg["blend_mix"])
+    if p is None:
+        return f"Pitch is a number of semitones from -{speech.PITCH_MAX:g} to {speech.PITCH_MAX:g}."
+    if v is None:
+        return f"Speed is from {speech.SPEED[0]:g} to {speech.SPEED[1]:g}, in tenths."
+    lang = args[4] if len(args) > 4 else cfg["language"]
+    if lang not in speech.LANGUAGES:
+        return "That isn't one of the languages."
+    if len(args) not in (0, 1, 2, 4, 5):
+        return "A blend needs a voice and how much of it."
+    b = "" if b in ("-", "") else b
+    if m is None or b and b not in voices():
+        return "A blend is another voice and an amount from 0 to 0.9."
+    return [p, v, b, m, lang] if b and m else [p, v, "", 0.0, lang]
 
 
 def pitch_words(p):
@@ -72,7 +101,10 @@ def show():
     ms, why = model_list(cfg)
     if not any(m["inUse"] for m in ms):   # set by hand, or an older install
         ms.insert(0, {"base": cfg["model"], "name": cfg["model"], "size_gb": 0, "note": "Set by hand", "installed": True, "ok": True, "inUse": True})
-    emit(model=cfg["model"], models=ms, modelsProblem=why, voice=cfg["voice"], pitch=cfg["pitch"], pitchMax=speech.PITCH_MAX, voices=[{"value": v, "label": voice_label(v)} for v in voices()], research=cfg["research"],
+    emit(model=cfg["model"], models=ms, modelsProblem=why, voice=cfg["voice"], pitch=cfg["pitch"], pitchMax=speech.PITCH_MAX,
+         voices=[{"value": v, "label": voice_label(v), "lang": speech.VOICE_LANG[v[0]]} for v in voice_order(voices(), cfg["language"])],
+         speed=cfg["speed"], speedMin=speech.SPEED[0], speedMax=speech.SPEED[1], blend=cfg["blend"], blendMix=cfg["blend_mix"],
+         language=cfg["language"], languages=[{"value": k, "label": v} for k, v in speech.LANGUAGES.items()], research=cfg["research"],
          agents=[{"value": k, "label": v, "found": k in ("local", "off") or bool(shutil.which(k))} for k, v in AGENTS.items()],
          news=news_on(), calendar=os.path.exists(os.path.join(STATE, "calendar-links.json")),
          gmail=os.path.exists(os.path.join(STATE, "gmail-keys.json")),
@@ -134,6 +166,14 @@ def main(argv):
             if speech.pitch(value) is None:
                 return emit(ok=False, say=f"Pitch is a number of semitones from -{speech.PITCH_MAX:g} to {speech.PITCH_MAX:g}.")
             write(pitch=speech.pitch(value)); restart(); return emit(ok=True, say=f"The pitch is now {pitch_words(speech.pitch(value))}.")
+        if what == "speed":
+            if speech.speed(value) is None:
+                return emit(ok=False, say=f"Speed is from {speech.SPEED[0]:g} to {speech.SPEED[1]:g}, in tenths.")
+            write(speed=speech.speed(value)); restart(); return emit(ok=True, say=f"The speed is now {speech.speed(value):g}.")
+        if what == "language":
+            if value not in speech.LANGUAGES:
+                return emit(ok=False, say="That isn't one of the languages.")
+            write(language=value); restart(); return emit(ok=True, say=f"Replies are now in {speech.LANGUAGES[value]}.")
         if what == "research":
             if value not in settings.CHOICES["research"]:
                 return emit(ok=False, say="That isn't one of the choices.")
@@ -152,14 +192,15 @@ def main(argv):
         chosen[f] = value == "on"
         write(features={k: v for k, v in chosen.items() if v is False}); restart()   # only what is off is kept: a new feature starts on
         return emit(ok=True, say=f"{features.LABEL[f]}: {value}.")
-    if cmd == "use-voice" and len(args) == 2:
-        voice, p = args[0], speech.pitch(args[1])
+    if cmd == "use-voice" and 2 <= len(args) <= 6:
+        voice, t = args[0], tuning(args[1:])
         if voice not in voices():
             return emit(ok=False, say="There's no such voice.")
-        if p is None:
-            return emit(ok=False, say=f"Pitch is a number of semitones from -{speech.PITCH_MAX:g} to {speech.PITCH_MAX:g}.")
-        write(voice=voice, pitch=p); restart()
-        return emit(ok=True, say=f"The voice is now {voice_label(voice)}, {pitch_words(p)}.")
+        if isinstance(t, str):
+            return emit(ok=False, say=t)
+        p, v, b, m, lang = t
+        write(voice=voice, pitch=p, speed=v, blend=b, blend_mix=m, language=lang); restart()
+        return emit(ok=True, say=f"The voice is now {voice_label(voice)}" + (f" with {round(m * 100)}% {voice_label(b)}" if b else "") + f", {pitch_words(p)}, speed {v:g}, in {speech.LANGUAGES[lang]}.")
     if cmd == "pull" and len(args) == 1:
         base = args[0]
         if not models.NAME.match(base):
@@ -174,14 +215,15 @@ def main(argv):
         except (OSError, ValueError) as e:
             return emit(ok=False, say=f"The download failed: {e}")
         return use_model(base)
-    if cmd == "hear" and len(args) in (1, 2):
+    if cmd == "hear" and 1 <= len(args) <= 6:
         if args[0] not in voices():
             return emit(ok=False, say="There's no such voice.")
-        p = speech.pitch(args[1]) if len(args) == 2 else settings.get("pitch")
-        if p is None:
-            return emit(ok=False, say=f"Pitch is a number of semitones from -{speech.PITCH_MAX:g} to {speech.PITCH_MAX:g}.")
+        if isinstance(t := tuning(args[1:]), str):
+            return emit(ok=False, say=t)
+        p, v, b, m, lang = t
         from kokoro_onnx import Kokoro
-        audio, rate = speech.make(Kokoro(settings.voice_file("kokoro-v1.0.int8.onnx", ROOT), settings.voice_file("voices-v1.0.bin", ROOT)), SAMPLE, args[0], semitones=p)
+        tts = Kokoro(settings.voice_file("kokoro-v1.0.int8.onnx", ROOT), settings.voice_file("voices-v1.0.bin", ROOT))
+        audio, rate = speech.make(tts, SAMPLE[lang], speech.style(tts, args[0], b, m), lang, semitones=p, speed=v)
         subprocess.run(["pw-play", "--raw", "--rate", str(rate), "--channels", "1", "--format", "f32", "-"], input=audio.astype("float32").tobytes())
         return emit(ok=True, say="")
     emit(ok=False, say="Unknown settings command."); return 2

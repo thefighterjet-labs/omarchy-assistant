@@ -63,9 +63,26 @@ for bad in (("shell", "off"), ("gmail", "maybe"), ("--help", "on"), ("gmail", "o
 check("feature: refusals leave the file alone", saved(), {"model": "mine", "features": {"music": False}})
 shown = {f["id"]: f["on"] for f in run("show")[-1]["features"]}
 check("show: every feature, with music off", (len(shown), shown["music"], shown["gmail"]), (20, False, True))
+check("speed: saved", (run("set", "speed", "1.2")[-1]["ok"], saved().get("speed")), (True, 1.2))
+check("language: saved", (run("set", "language", "es")[-1]["ok"], saved().get("language")), (True, "es"))
+for what, bad in (("speed", "1.25"), ("speed", "3"), ("speed", "--x"), ("language", "ja"), ("language", "../en"), ("language", "en-us; rm")):
+    check(f"{what}: {bad!r} is refused", run("set", what, bad)[-1]["ok"], False)
+check("speed and language: refusals leave the file alone", (saved().get("speed"), saved().get("language")), (1.2, "es"))
+check("use-voice: a blend amount over 0.9 is refused", run("use-voice", "am_michael", "0", "1", "bf_emma", "1")[-1]["ok"], False)
+check("use-voice: a blend without an amount is refused", run("use-voice", "am_michael", "0", "1", "bf_emma")[-1]["ok"], False)
+check("use-voice: an unknown language is refused", run("use-voice", "am_michael", "0", "1", "-", "0", "klingon")[-1]["ok"], False)
+check("use-voice: too many words", run("use-voice", "am_michael", "0", "1", "-", "0", "es", "x")[-1]["ok"], False)
 voices = os.path.join(env["XDG_DATA_HOME"], "omarchy-assistant/voice/voices-v1.0.bin")
 if os.path.exists(voices) and not os.environ.get("ASST_CI"):
     check("voice: a real one is saved", (run("set", "voice", "bf_emma")[-1]["ok"], saved().get("voice")), (True, "bf_emma"))
+    run("use-voice", "ef_dora", "1", "1.1", "bm_george", "0.3", "fr-fr")
+    check("use-voice: voice, tuning, blend and language saved together", {k: saved().get(k) for k in ("voice", "pitch", "speed", "blend", "blend_mix", "language")},
+          {"voice": "ef_dora", "pitch": 1.0, "speed": 1.1, "blend": "bm_george", "blend_mix": 0.3, "language": "fr-fr"})
+    run("use-voice", "ef_dora", "0", "1", "-", "0")
+    check("use-voice: no blend clears it", (saved().get("blend"), saved().get("blend_mix")), ("", 0.0))
+    shown = run("show")[-1]
+    check("show: all 54 voices, the language's own first", (len(shown["voices"]), shown["voices"][0]["lang"]), (54, "fr-fr"))
+    check("use-voice: a blend with an unknown voice is refused", run("use-voice", "am_michael", "0", "1", "xx_nobody", "0.3")[-1]["ok"], False)
     check("use-voice: voice and pitch saved together", (run("use-voice", "af_heart", "-2")[-1]["ok"], saved().get("voice"), saved().get("pitch")), (True, "af_heart", -2.0))
     check("show: tells the panel the pitch and its range", {k: run("show")[-1][k] for k in ("pitch", "pitchMax")}, {"pitch": -2.0, "pitchMax": 4.0})
 print(f"{passed}/{total}")

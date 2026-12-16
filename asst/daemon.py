@@ -25,9 +25,11 @@ STATE = os.path.join(RUN, "state.json")
 LOG = os.path.join(settings.STATE, "turns.jsonl")
 MODEL = os.environ.get("ASST_MODEL") or settings.get("model")  # gemma4:e4b-it-qat with an 8192-token window: ollama create gemma4-asst -f asst/Modelfile
 VOICE = settings.get("voice")
-PITCH = settings.get("pitch")
+CFG = settings.load()
+PITCH, SPEED, LANGUAGE = CFG["pitch"], CFG["speed"], CFG["language"]
 FEATURES = settings.get("features")  # switched-off features: their tools are neither offered nor run
 OFFERED = features.schemas(SCHEMAS, FEATURES)
+REPLY_IN = "" if LANGUAGE.startswith("en") else f" Always reply in {speech.LANGUAGES[LANGUAGE]}, in its own script, whatever language the user speaks, unless they ask for another."
 OFF = [features.LABEL[f] for f in features.IDS if not features.on(f, FEATURES)]
 MUTE = os.environ.get("ASST_MUTE") == "1"
 TEST = os.environ.get("ASST_TEST") == "1"  # acceptance runs: no background jobs, no memory read or written
@@ -218,6 +220,8 @@ class Assistant:
         from kokoro_onnx import Kokoro
         t = time.perf_counter()
         self.tts = Kokoro(settings.voice_file("kokoro-v1.0.int8.onnx", ROOT), settings.voice_file("voices-v1.0.bin", ROOT))
+        known = self.tts.get_voices()   # a voice that isn't in the file falls back to the default rather than failing every reply
+        self.voice = speech.style(self.tts, VOICE if VOICE in known else settings.DEFAULTS["voice"], CFG["blend"] if CFG["blend"] in known else "", CFG["blend_mix"])
         self._ollama([{"role": "user", "content": "hi"}], tools=False)  # load + keep the model warm
         self.load_ms = round((time.perf_counter() - t) * 1000)
         self.wav = os.path.join(RUN, "ptt.wav")
@@ -392,7 +396,7 @@ class Assistant:
     def _handle(self, content, t0, timing, heard, th):
         """content is the user's audio (a list with one input_audio part) or typed text. The model alone decides."""
         facts = [] if TEST else self.mem.facts()
-        system = SYSTEM + (f" The user has switched these off in your settings: {'; '.join(OFF)}. If they ask for one, say it is switched off in the assistant's settings." if OFF else "") + ("\n\nWhat the user asked you to remember:\n" + "\n".join(f"- {f}" for f in facts) if facts else "")
+        system = SYSTEM + REPLY_IN + (f" The user has switched these off in your settings: {'; '.join(OFF)}. If they ask for one, say it is switched off in the assistant's settings." if OFF else "") + ("\n\nWhat the user asked you to remember:\n" + "\n".join(f"- {f}" for f in facts) if facts else "")
         past = ""
         th.join(timeout=0.6)  # Superwhisper's words go to the model with the audio, and are the search key for older conversations
         content = with_words(content, heard.get("text"))
@@ -988,7 +992,7 @@ class Assistant:
         def produce():  # synthesise the next chunk while the loop below plays this one
             try:
                 for c in chunks(text):
-                    q.put(speech.make(self.tts, c, VOICE, semitones=PITCH))
+                    q.put(speech.make(self.tts, c, self.voice, LANGUAGE, semitones=PITCH, speed=SPEED))
             except Exception as e:
                 q.put(e)
             q.put(None)

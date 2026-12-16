@@ -20,10 +20,30 @@ Item {
   property int voiceAt: 0                 // the voice being looked at; saved only with Use
   property string tab: "voice"            // which part of the settings is open
   property real pitchAt: 0                // the pitch being tried, in semitones; saved only with Use
+  property real speedAt: 1                // and so on: none of these is saved before Use
+  property int blendAt: -1                // a second voice mixed in, or -1 for none
+  property real mixAt: 0.3
+  property int langAt: 0
   readonly property real pitchMax: info ? info.pitchMax : 4
   readonly property color ink: Commons.Color.popups.text
   readonly property var voices: info ? info.voices : []
   readonly property var groups: ["screen", "computer", "everyday", "accounts", "you", "agents"]
+  readonly property real speedMin: info ? info.speedMin : 0.7
+  readonly property real speedMax: info ? info.speedMax : 1.5
+  readonly property var languages: info ? info.languages : []
+  readonly property var language: languages.length ? languages[Math.max(0, Math.min(langAt, languages.length - 1))] : null
+  readonly property var blendWith: blendAt >= 0 && blendAt < voices.length ? voices[blendAt] : null
+  // What Use saves and Hear plays, as the words bin/asst-settings takes.
+  readonly property var tuning: [String(pitchAt), String(speedAt), blendWith ? blendWith.value : "-", blendWith ? String(mixAt) : "0", language ? language.value : "en-us"]
+  readonly property bool unchanged: !!info && !!looking && looking.value === info.voice && pitchAt === info.pitch && speedAt === info.speed
+                                    && (blendWith ? blendWith.value : "") === info.blend && (blendWith ? mixAt : 0) === info.blendMix && !!language && language.value === info.language
+  function tenth(v) { return Math.round(v * 10) / 10 }
+  function stepLanguage(by) {   // the voice follows, to one of that language, unless it already is one
+    langAt = (langAt + by + languages.length) % languages.length
+    if (looking && looking.lang === language.value) return
+    const i = voices.findIndex(v => v.lang === language.value)
+    if (i >= 0) voiceAt = i
+  }
   readonly property var looking: voices.length ? voices[Math.max(0, Math.min(voiceAt, voices.length - 1))] : null
 
   implicitHeight: column.implicitHeight
@@ -57,6 +77,10 @@ Item {
           const i = d.voices.findIndex(v => v.value === d.voice)
           card.voiceAt = i >= 0 ? i : 0
           card.pitchAt = d.pitch || 0
+          card.speedAt = d.speed || 1
+          card.blendAt = d.blend ? d.voices.findIndex(v => v.value === d.blend) : -1
+          card.mixAt = d.blend ? d.blendMix : 0.3
+          card.langAt = Math.max(0, d.languages.findIndex(l => l.value === d.language))
         } catch (e) { card.status = card.words("settingsUnreadable") }
       }
     }
@@ -85,6 +109,10 @@ Item {
     font.pixelSize: Style.font.body
     elide: Text.ElideRight
   }
+
+  component RowLabel: Line { width: Style.space(80); height: parent.height; verticalAlignment: Text.AlignVCenter }
+  component Middle: Line { height: parent.height; verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter }
+  component Step: Button { bordered: true }
 
   Column {
     id: column
@@ -135,43 +163,71 @@ Item {
       }
     }
 
-    // ---- the voice
+    // ---- the voice: everything here is tried with Hear it and saved together with Use
+
     Heading { visible: card.at("voice"); text: card.words("voice") }
     Row {
-      visible: card.at("voice") && card.voices.length > 0
+      visible: card.at("voice") && card.languages.length > 0
       spacing: Style.space(6)
-      Button { text: "‹"; bordered: true; enabled: !card.busy; onClicked: card.voiceAt = (card.voiceAt + card.voices.length - 1) % card.voices.length }
-      Line {
-        width: Style.space(190)
-        height: parent.height
-        verticalAlignment: Text.AlignVCenter
-        horizontalAlignment: Text.AlignHCenter
-        text: card.looking ? card.looking.label : ""
-      }
-      Button { text: "›"; bordered: true; enabled: !card.busy; onClicked: card.voiceAt = (card.voiceAt + 1) % card.voices.length }
-      Button { text: card.words("hear"); bordered: true; enabled: !card.busy && !!card.looking; onClicked: card.run(["hear", card.looking.value, String(card.pitchAt)]) }
-      Button {
-        readonly property bool same: !!card.looking && !!card.info && card.looking.value === card.info.voice && card.pitchAt === card.info.pitch
-        text: same ? card.words("inUse") : card.words("use")
-        bordered: true
-        enabled: !card.busy && !!card.looking && !same
-        onClicked: card.run(["use-voice", card.looking.value, String(card.pitchAt)])
-      }
+      RowLabel { text: card.words("language") }
+      Step { text: "‹"; enabled: !card.busy; onClicked: card.stepLanguage(-1) }
+      Middle { width: Style.space(220); text: card.language ? card.language.label : "" }
+      Step { text: "›"; enabled: !card.busy; onClicked: card.stepLanguage(1) }
     }
     Row {
       visible: card.at("voice") && card.voices.length > 0
       spacing: Style.space(6)
-      Line { width: Style.space(60); height: parent.height; verticalAlignment: Text.AlignVCenter; text: card.words("pitch") }
-      Button { text: "−"; bordered: true; enabled: !card.busy && card.pitchAt > -card.pitchMax; onClicked: card.pitchAt -= 1 }
-      Line {
-        width: Style.space(110)
-        height: parent.height
-        verticalAlignment: Text.AlignVCenter
-        horizontalAlignment: Text.AlignHCenter
+      RowLabel { text: card.words("voiceName") }
+      Step { text: "‹"; enabled: !card.busy; onClicked: card.voiceAt = (card.voiceAt + card.voices.length - 1) % card.voices.length }
+      Middle { width: Style.space(220); text: card.looking ? card.looking.label : "" }
+      Step { text: "›"; enabled: !card.busy; onClicked: card.voiceAt = (card.voiceAt + 1) % card.voices.length }
+    }
+    Row {
+      visible: card.at("voice") && card.voices.length > 0
+      spacing: Style.space(6)
+      RowLabel { text: card.words("pitch") }
+      Step { text: "−"; enabled: !card.busy && card.pitchAt > -card.pitchMax; onClicked: card.pitchAt -= 1 }
+      Middle {
+        width: Style.space(120)
         text: card.pitchAt === 0 ? card.words("pitchNormal") : card.words(card.pitchAt > 0 ? "pitchUp" : "pitchDown").arg(Math.abs(card.pitchAt))
       }
-      Button { text: "+"; bordered: true; enabled: !card.busy && card.pitchAt < card.pitchMax; onClicked: card.pitchAt += 1 }
-      Button { text: card.words("reset"); bordered: true; enabled: !card.busy && card.pitchAt !== 0; onClicked: card.pitchAt = 0 }
+      Step { text: "+"; enabled: !card.busy && card.pitchAt < card.pitchMax; onClicked: card.pitchAt += 1 }
+    }
+    Row {
+      visible: card.at("voice") && card.voices.length > 0
+      spacing: Style.space(6)
+      RowLabel { text: card.words("speed") }
+      Step { text: "−"; enabled: !card.busy && card.speedAt > card.speedMin + 0.01; onClicked: card.speedAt = card.tenth(card.speedAt - 0.1) }
+      Middle { width: Style.space(120); text: card.speedAt === 1 ? card.words("pitchNormal") : card.words("times").arg(Commons.I18n.formatNumber(card.speedAt, 1)) }
+      Step { text: "+"; enabled: !card.busy && card.speedAt < card.speedMax - 0.01; onClicked: card.speedAt = card.tenth(card.speedAt + 0.1) }
+    }
+    Row {
+      visible: card.at("voice") && card.voices.length > 0
+      spacing: Style.space(6)
+      RowLabel { text: card.words("blend") }
+      Step { text: "‹"; enabled: !card.busy; onClicked: card.blendAt = card.blendAt < 0 ? card.voices.length - 1 : card.blendAt - 1 }
+      Middle { width: Style.space(170); text: card.blendWith ? card.blendWith.label : card.words("blendNone") }
+      Step { text: "›"; enabled: !card.busy; onClicked: card.blendAt = card.blendAt + 1 >= card.voices.length ? -1 : card.blendAt + 1 }
+      Step { visible: !!card.blendWith; text: "−"; enabled: !card.busy && card.mixAt > 0.15; onClicked: card.mixAt = card.tenth(card.mixAt - 0.1) }
+      Middle { visible: !!card.blendWith; width: Style.space(40); text: Math.round(card.mixAt * 100) + "%" }
+      Step { visible: !!card.blendWith; text: "+"; enabled: !card.busy && card.mixAt < 0.85; onClicked: card.mixAt = card.tenth(card.mixAt + 0.1) }
+    }
+    Row {
+      visible: card.at("voice") && card.voices.length > 0
+      spacing: Style.space(6)
+      Button { text: card.words("hear"); bordered: true; enabled: !card.busy && !!card.looking; onClicked: card.run(["hear", card.looking.value].concat(card.tuning)) }
+      Button {
+        text: card.unchanged ? card.words("inUse") : card.words("use")
+        bordered: true
+        enabled: !card.busy && !!card.looking && !card.unchanged
+        onClicked: card.run(["use-voice", card.looking.value].concat(card.tuning))
+      }
+      Button {
+        text: card.words("reset")
+        bordered: true
+        enabled: !card.busy && (card.pitchAt !== 0 || card.speedAt !== 1 || card.blendAt >= 0)
+        onClicked: { card.pitchAt = 0; card.speedAt = 1; card.blendAt = -1 }
+      }
     }
 
     // ---- features: one switch each, by group

@@ -30,7 +30,7 @@
   "inUse": "In use",
   "use": "Use",
   "download": "Download, %1 GB",
-  "voice": "Voice",
+  "voice": "Voice and language",
   "hear": "Hear it",
   "pitch": "Pitch",
   "pitchNormal": "Normal",
@@ -57,5 +57,11 @@
   "groupAccounts": "Accounts",
   "groupYou": "About you",
   "groupAgents": "Agents",
-  "researchBy": "Research done by"
+  "researchBy": "Research done by",
+  "language": "Language",
+  "voiceName": "Voice",
+  "speed": "Speed",
+  "times": "%1×",
+  "blend": "Blend",
+  "blendNone": "No blend"
 }
