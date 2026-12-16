@@ -101,13 +101,20 @@ do("systemctl", "--user", "daemon-reload"); do("systemctl", "--user", "enable", 
 say(f"The voice key: hold {o.key} to talk")
 binds = os.path.join(HOME, ".config/hypr/bindings.lua"); text = open(binds).read() if os.path.exists(binds) else ""
 ctl = os.path.join(ROOT, "bin/asst-ctl")
+# Esc reaches the assistant without being taken from the app in front (non_consuming, as Omarchy's dictation key does);
+# two presses close together stop it. Older installs get this line on its own.
+esc = f'o.bind("ESCAPE", "Assistant: stop (press Esc twice)", "{ctl} esc", {{ non_consuming = true }})'
 if "asst-ctl ptt-down" in text:
     print("   already bound")
+    if "asst-ctl esc" not in text and yes(f"Add Esc Esc to stop the assistant, to {binds}?"):
+        block = f"\n{BEGIN}\n{esc}\n{END}\n"; print(f"   add to {binds}:{block}", end="")
+        if not o.dry_run:
+            open(binds, "a").write(block)
 else:
     taken = subprocess.run(["omarchy", "menu", "keybindings", "--print"], capture_output=True, text=True).stdout
     if re.search(rf"^{re.escape(o.key)}\s", taken, re.M | re.I):
         sys.exit(f"{o.key} is already used. Run again with --key and another key, such as --key \"SUPER + ALT + Z\".")
-    block = f'\n{BEGIN}\no.bind_hold("{o.key}", "Assistant: listen", "{ctl} ptt-down",\n  "Assistant: send", "{ctl} ptt-up")\n{END}\n'
+    block = f'\n{BEGIN}\no.bind_hold("{o.key}", "Assistant: listen", "{ctl} ptt-down",\n  "Assistant: send", "{ctl} ptt-up")\n{esc}\n{END}\n'
     if yes(f"Add {o.key} to {binds}?"):
         print(f"   add to {binds}:{block}", end="")
         if not o.dry_run:

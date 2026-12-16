@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Send one command to the assistant daemon: ptt-down | ptt-up | wav <file> | text <words> | no | quit. Only the pill can say yes."""
+"""Send one command to the assistant daemon: ptt-down | ptt-up | esc | wav <file> | text <words> | no | quit. Only the pill can say yes."""
 import os, socket, sys
 s = socket.socket(socket.AF_UNIX)
 s.connect(os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "omarchy-assistant", "sock"))

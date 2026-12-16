@@ -28,12 +28,13 @@ if not o.yes and not o.dry_run and input("Remove the assistant's service, pill a
 print("== The service"); do("systemctl", "--user", "disable", "--now", "omarchy-assistant"); gone(os.path.join(HOME, ".config/systemd/user/omarchy-assistant.service")); do("systemctl", "--user", "daemon-reload")
 print("== The voice key")
 binds = os.path.join(HOME, ".config/hypr/bindings.lua"); text = open(binds).read() if os.path.exists(binds) else ""
-if BEGIN in text and END in text:
+while BEGIN in text and END in text:   # the key, and on older installs a second block with Esc
     i, j = text.index(BEGIN), text.index(END) + len(END)
     print(f"   remove from {binds}:\n{text[i:j]}")
+    text = text[:i].rstrip("\n") + "\n" + text[j:].lstrip("\n")
     if not o.dry_run:
-        open(binds, "w").write(text[:i].rstrip("\n") + "\n" + text[j:].lstrip("\n"))
-elif "asst-ctl" in text:
+        open(binds, "w").write(text)
+if "asst-ctl" in text:
     print(f"   The key wasn't added by bin/install: remove the lines with asst-ctl from {binds} yourself.")
 if o.models:
     print("== The models"); cfg = settings.load()

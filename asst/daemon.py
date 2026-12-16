@@ -61,6 +61,7 @@ NAMED = {"add_todo": "text", "save_note": "text", "set_reminder": "message", "ed
 MAX_CALLS = 5  # "any mail, to-dos, events?" is three; each action that changes something still asks on its own
 CHECKS = {"mail": ("read_email", {"how": "tell"}), "to-dos": ("list_todos", {}), "calendar": ("calendar_events", {}), "reminders": ("list_reminders", {}), "weather": ("weather", {})}
 MAIL_ALOUD = "If they ask what is new, name who each personal mail is from and what it is about. Only if they ask you to read a mail out, say its whole message in up to ten sentences, without signature, address and legal text. "
+ESC_S = 0.6  # two Esc presses this close together stop the assistant
 MAX_REC_S = 120  # the microphone never stays open longer than this, whatever happens to the key
 
 
@@ -279,6 +280,31 @@ class Assistant:
             if now["player"]:
                 now["player"].kill()
 
+    esc_at = 0.0
+
+    def esc(self):
+        """Esc reaches here on every press, anywhere: only two within ESC_S, while something is going on, do anything.
+        Then everything stops: the recording, the answer being worked out (its thread finds itself old and stays quiet),
+        the speech, and a question waiting on the pill, which counts as No. Background jobs go on; the pill still shows them."""
+        now, last = time.monotonic(), self.esc_at
+        self.esc_at = now
+        if now - last > ESC_S:
+            return "once"
+        self.esc_at = 0.0   # a third press starts a new pair
+        try:
+            state = json.load(open(STATE)).get("state")
+        except (OSError, ValueError):
+            state = "idle"
+        if state in ("idle", "working", "error") and not self.rec and not self.saying:
+            return "idle"
+        with self.key:
+            if self.stop_recording():
+                KEEP.released()
+            self.turn += 1; self.mine.turn = self.turn
+        self.hush(); self.gate.refuse()
+        self.set_state("idle")
+        return "stopped"
+
     def on_box(self, act, mail_id):
         """A button in the email box. Only the pill can send these, and only for mails it is showing."""
         c = next((c for c in gmail.BOXED.get("mails", []) if c["id"] == mail_id), None)
@@ -462,6 +488,8 @@ class Assistant:
             msgs.append({"role": "assistant", "content": m.get("content") or "", "tool_calls": [c for c, _, _ in todo]})
             unsaid = False  # a result that the model still has to put into words
             for c, name, args in todo:
+                if self.old():   # stopped with Esc Esc, or the key was pressed again: nothing more is done for this turn
+                    break
                 key = name + json.dumps(args, sort_keys=True)
                 if key in seen:  # loop guard (gemma re-called list_windows in the benchmark)
                     said_now, result = "" if parts else "I already checked that.", {}
@@ -1046,6 +1074,8 @@ def serve():
             c.sendall(b"Only the pill can approve.\n"); c.close(); continue
         if cmd == "no":
             a.gate.refuse(); c.sendall(b"ok\n"); c.close(); continue
+        if cmd == "esc":   # every Esc on the desktop comes here: answered at once, never in a thread
+            c.sendall((a.esc() + "\n").encode()); c.close(); continue
         if cmd == "quit":
             c.sendall(b"bye\n"); c.close(); break
         def work(c=c, cmd=cmd, arg=arg):
