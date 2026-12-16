@@ -40,7 +40,13 @@ Item {
   readonly property bool unchanged: !!info && !!looking && looking.value === info.voice && pitchAt === info.pitch && speedAt === info.speed
                                     && (blendWith ? blendWith.value : "") === info.blend && (blendWith ? mixAt : 0) === info.blendMix && !!language && language.value === info.language
   function tenth(v) { return Math.round(v * 10) / 10 }
-  function stepLanguage(by) {   // the voice follows, to one of that language, unless it already is one
+  function pickLanguage(v) {   // the voice follows, to one of that language, unless it already is one
+    langAt = Math.max(0, languages.findIndex(l => l.value === v))
+    if (looking && looking.lang === language.value) return
+    const i = voices.findIndex(x => x.lang === language.value)
+    if (i >= 0) voiceAt = i
+  }
+  function stepLanguage(by) {
     langAt = (langAt + by + languages.length) % languages.length
     if (looking && looking.lang === language.value) return
     const i = voices.findIndex(v => v.lang === language.value)
@@ -55,7 +61,7 @@ Item {
   }
   readonly property var looking: voices.length ? voices[Math.max(0, Math.min(voiceAt, voices.length - 1))] : null
 
-  implicitHeight: column.implicitHeight
+  implicitHeight: layout.implicitHeight
   focus: true
   Keys.onEscapePressed: card.closed()
 
@@ -123,31 +129,66 @@ Item {
   component Middle: Line { height: parent.height; verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter }
   component Step: Button { bordered: true }
 
-  Column {
-    id: column
+  // Layout B: the sections down the left, the open one on the right.
+  readonly property var sections: [
+    { value: "voice", icon: "󰕾", label: words("tabVoice") }, { value: "model", icon: "󰧑", label: words("tabModel") },
+    { value: "features", icon: "󰒓", label: words("tabFeatures") }, { value: "speaking", icon: "󰍡", label: words("tabSpeaking") },
+    { value: "look", icon: "󰏘", label: words("tabLook") },
+    { value: "connections", icon: "󰌘", label: words("tabConnections") }]
+  readonly property color line: Qt.rgba(ink.r, ink.g, ink.b, 0.18)
+
+  Row {
+    id: layout
     width: parent.width
-    spacing: Style.space(10)
+    spacing: Style.space(16)
 
-    Text {
-      textFormat: Text.PlainText
-      text: card.words("settings")
-      color: card.ink
-      font.family: Style.font.family
-      font.pixelSize: Style.font.subtitle
-      font.bold: true
+    Column {
+      id: nav
+      width: Style.space(150)
+      spacing: Style.space(3)
+      Text {
+        bottomPadding: Style.space(8)
+        textFormat: Text.PlainText
+        text: card.words("settingsShort")
+        color: card.ink
+        font.family: Style.font.family
+        font.pixelSize: Style.font.subtitle
+        font.bold: true
+      }
+      Repeater {
+        model: card.info ? card.sections : []
+        delegate: Rectangle {
+          required property var modelData
+          width: nav.width; height: Style.space(30); radius: Style.space(6)
+          color: card.tab === modelData.value ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.35)
+                 : hover.containsMouse ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.12) : "transparent"
+          Row {
+            anchors.verticalCenter: parent.verticalCenter; x: Style.space(10); spacing: Style.space(10)
+            Text { text: modelData.icon; color: card.ink; opacity: card.tab === modelData.value ? 1 : 0.6; font.family: Style.font.family; font.pixelSize: Style.font.body }
+            Text { textFormat: Text.PlainText; text: modelData.label; color: card.ink; font.family: Style.font.family; font.pixelSize: Style.font.body; font.bold: card.tab === modelData.value }
+          }
+          MouseArea { id: hover; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: card.tab = modelData.value }
+        }
+      }
     }
 
-    Line { visible: !card.info; text: card.words("loading"); opacity: 0.7 }
+    Rectangle { width: 1; height: Math.max(nav.height, column.height); color: card.line }
 
-    ButtonGroup {
-      visible: !!card.info
-      options: [{ value: "voice", label: card.words("tabVoice") }, { value: "model", label: card.words("tabModel") },
-                { value: "features", label: card.words("tabFeatures") },
-                { value: "speaking", label: card.words("tabSpeaking") }, { value: "look", label: card.words("tabLook") },
-                { value: "connections", label: card.words("tabConnections") }]
-      value: card.tab
-      onChanged: v => card.tab = v
-    }
+    Column {
+      id: column
+      width: layout.width - nav.width - 1 - 2 * layout.spacing
+      spacing: Style.space(10)
+
+      Line { visible: !card.info; text: card.words("loading"); opacity: 0.7 }
+      Text {
+        visible: !!card.info
+        textFormat: Text.PlainText
+        text: (card.sections.find(x => x.value === card.tab) || { label: "" }).label
+        color: card.ink
+        font.family: Style.font.family
+        font.pixelSize: Style.font.subtitle
+        font.bold: true
+      }
 
     // ---- the model
     Heading { visible: card.at("model"); text: card.words("model") }
@@ -229,10 +270,12 @@ Item {
     Row {
       visible: card.at("look") && card.shapes.length > 0
       spacing: Style.space(6)
-      RowLabel { text: card.words("shape") }
-      Step { text: "‹"; enabled: !card.busy; onClicked: card.stepLook("shape", card.shapes, -1) }
-      Middle { width: Style.space(220); text: card.shapeNow ? card.shapeNow.label + (card.shapeNow.own ? " " + card.words("lookOwn") : "") : "" }
-      Step { text: "›"; enabled: !card.busy; onClicked: card.stepLook("shape", card.shapes, 1) }
+      RowLabel { text: card.words("shape"); height: Style.space(28) }
+      Picker {
+        width: column.width - Style.space(86); enabled: !card.busy
+        options: card.shapes.map(k => ({ value: k.value, label: k.label + (k.own ? " " + card.words("lookOwn") : "") })); value: card.info ? card.info.shape : ""
+        onPicked: v => card.run(["set", "shape", v])
+      }
     }
     Line {
       visible: card.at("look")
@@ -257,48 +300,79 @@ Item {
     Row {
       visible: card.at("voice") && card.languages.length > 0
       spacing: Style.space(6)
-      RowLabel { text: card.words("language") }
-      Step { text: "‹"; enabled: !card.busy; onClicked: card.stepLanguage(-1) }
-      Middle { width: Style.space(220); text: card.language ? card.language.label : "" }
-      Step { text: "›"; enabled: !card.busy; onClicked: card.stepLanguage(1) }
-    }
-    Row {
-      visible: card.at("voice") && card.voices.length > 0
-      spacing: Style.space(6)
-      RowLabel { text: card.words("voiceName") }
-      Step { text: "‹"; enabled: !card.busy; onClicked: card.voiceAt = (card.voiceAt + card.voices.length - 1) % card.voices.length }
-      Middle { width: Style.space(220); text: card.looking ? card.looking.label : "" }
-      Step { text: "›"; enabled: !card.busy; onClicked: card.voiceAt = (card.voiceAt + 1) % card.voices.length }
-    }
-    Row {
-      visible: card.at("voice") && card.voices.length > 0
-      spacing: Style.space(6)
-      RowLabel { text: card.words("pitch") }
-      Step { text: "−"; enabled: !card.busy && card.pitchAt > -card.pitchMax; onClicked: card.pitchAt -= 1 }
-      Middle {
-        width: Style.space(120)
-        text: card.pitchAt === 0 ? card.words("pitchNormal") : card.words(card.pitchAt > 0 ? "pitchUp" : "pitchDown").arg(Math.abs(card.pitchAt))
+      RowLabel { text: card.words("language"); height: Style.space(28) }
+      Picker {
+        width: column.width - Style.space(86); enabled: !card.busy
+        options: card.languages; value: card.language ? card.language.value : ""
+        onPicked: v => card.pickLanguage(v)
       }
-      Step { text: "+"; enabled: !card.busy && card.pitchAt < card.pitchMax; onClicked: card.pitchAt += 1 }
     }
     Row {
       visible: card.at("voice") && card.voices.length > 0
       spacing: Style.space(6)
+      RowLabel { text: card.words("voiceName"); height: Style.space(28) }
+      Picker {
+        width: column.width - Style.space(86); enabled: !card.busy
+        options: card.voices; value: card.looking ? card.looking.value : ""
+        onPicked: v => card.voiceAt = Math.max(0, card.voices.findIndex(x => x.value === v))
+      }
+    }
+    Row {
+      visible: card.at("voice") && card.voices.length > 0
+      spacing: Style.space(10)
+      height: Style.space(28)
+      RowLabel { text: card.words("pitch") }
+      PanelSlider {
+        anchors.verticalCenter: parent.verticalCenter
+        width: column.width - Style.space(200); height: Style.space(24)
+        minimum: -card.pitchMax; maximum: card.pitchMax; step: 0.5; value: card.pitchAt
+        enabled: !card.busy
+        trackColor: Qt.rgba(card.ink.r, card.ink.g, card.ink.b, 0.18); fillColor: Commons.Color.accent; knobColor: card.ink
+        onMoved: v => card.pitchAt = Math.round(v * 2) / 2
+      }
+      Middle { width: Style.space(100); horizontalAlignment: Text.AlignRight; opacity: 0.8
+        text: card.pitchAt === 0 ? card.words("pitchNormal") : card.words(card.pitchAt > 0 ? "pitchUp" : "pitchDown").arg(Math.abs(card.pitchAt)) }
+    }
+    Row {
+      visible: card.at("voice") && card.voices.length > 0
+      spacing: Style.space(10)
+      height: Style.space(28)
       RowLabel { text: card.words("speed") }
-      Step { text: "−"; enabled: !card.busy && card.speedAt > card.speedMin + 0.01; onClicked: card.speedAt = card.tenth(card.speedAt - 0.1) }
-      Middle { width: Style.space(120); text: card.speedAt === 1 ? card.words("pitchNormal") : card.words("times").arg(Commons.I18n.formatNumber(card.speedAt, 1)) }
-      Step { text: "+"; enabled: !card.busy && card.speedAt < card.speedMax - 0.01; onClicked: card.speedAt = card.tenth(card.speedAt + 0.1) }
+      PanelSlider {
+        anchors.verticalCenter: parent.verticalCenter
+        width: column.width - Style.space(200); height: Style.space(24)
+        minimum: card.speedMin; maximum: card.speedMax; step: 0.1; value: card.speedAt
+        enabled: !card.busy
+        trackColor: Qt.rgba(card.ink.r, card.ink.g, card.ink.b, 0.18); fillColor: Commons.Color.accent; knobColor: card.ink
+        onMoved: v => card.speedAt = card.tenth(v)
+      }
+      Middle { width: Style.space(100); horizontalAlignment: Text.AlignRight; opacity: 0.8
+        text: card.speedAt === 1 ? card.words("pitchNormal") : card.words("times").arg(Commons.I18n.formatNumber(card.speedAt, 1)) }
     }
     Row {
       visible: card.at("voice") && card.voices.length > 0
       spacing: Style.space(6)
-      RowLabel { text: card.words("blend") }
-      Step { text: "‹"; enabled: !card.busy; onClicked: card.blendAt = card.blendAt < 0 ? card.voices.length - 1 : card.blendAt - 1 }
-      Middle { width: Style.space(170); text: card.blendWith ? card.blendWith.label : card.words("blendNone") }
-      Step { text: "›"; enabled: !card.busy; onClicked: card.blendAt = card.blendAt + 1 >= card.voices.length ? -1 : card.blendAt + 1 }
-      Step { visible: !!card.blendWith; text: "−"; enabled: !card.busy && card.mixAt > 0.15; onClicked: card.mixAt = card.tenth(card.mixAt - 0.1) }
-      Middle { visible: !!card.blendWith; width: Style.space(40); text: Math.round(card.mixAt * 100) + "%" }
-      Step { visible: !!card.blendWith; text: "+"; enabled: !card.busy && card.mixAt < 0.85; onClicked: card.mixAt = card.tenth(card.mixAt + 0.1) }
+      RowLabel { text: card.words("blend"); height: Style.space(28) }
+      Picker {
+        width: column.width - Style.space(86); enabled: !card.busy
+        options: [{ value: "-", label: card.words("blendNone") }].concat(card.voices); value: card.blendWith ? card.blendWith.value : "-"
+        onPicked: v => card.blendAt = v === "-" ? -1 : card.voices.findIndex(x => x.value === v)
+      }
+    }
+    Row {
+      visible: card.at("voice") && !!card.blendWith
+      spacing: Style.space(10)
+      height: Style.space(28)
+      RowLabel { text: card.words("blendMix") }
+      PanelSlider {
+        anchors.verticalCenter: parent.verticalCenter
+        width: column.width - Style.space(200); height: Style.space(24)
+        minimum: 0.1; maximum: 0.9; step: 0.1; value: card.mixAt
+        enabled: !card.busy
+        trackColor: Qt.rgba(card.ink.r, card.ink.g, card.ink.b, 0.18); fillColor: Commons.Color.accent; knobColor: card.ink
+        onMoved: v => card.mixAt = card.tenth(v)
+      }
+      Middle { width: Style.space(100); horizontalAlignment: Text.AlignRight; opacity: 0.8; text: Math.round(card.mixAt * 100) + "%" }
     }
     Row {
       visible: card.at("voice") && card.voices.length > 0
@@ -470,6 +544,7 @@ Item {
       elide: Text.ElideNone
       text: card.status
       opacity: 0.8
+    }
     }
   }
 }

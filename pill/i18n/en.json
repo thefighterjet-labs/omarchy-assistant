@@ -87,5 +87,7 @@
   "lookPreview": "Preview",
   "lookMake": "Make my own",
   "lookNote": "Every shape takes its colours from your Omarchy theme. Your own shapes are QML files in %1; Make my own copies a template there to start from. A shape is code that runs in the shell, so use only ones you wrote or read.",
-  "lookPreviewText": "This is how answers look now. Change your Omarchy theme and the colours follow."
+  "lookPreviewText": "This is how answers look now. Change your Omarchy theme and the colours follow.",
+  "settingsShort": "Assistant",
+  "blendMix": "Mix"
 }

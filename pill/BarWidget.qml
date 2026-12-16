@@ -452,7 +452,7 @@ BarWidget {
     shape: root.shapeUrl
     open: root.settingsOpen
     keyboardFor: settingsCard
-    contentWidth: Style.space(480)
+    contentWidth: Style.space(700)
     contentHeight: settingsCard.implicitHeight
     onDismissed: root.settingsOpen = false
     onPressedInside: settingsCard.forceActiveFocus()
