@@ -35,14 +35,6 @@ PanelWindow {
     enabled: root.flow > 0.99
     NumberAnimation { duration: Style.duration(320); easing.type: Easing.InOutCubic }
   }
-  // The window's own height changes at most twice per resize: at once when the panel grows, once it has finished shrinking.
-  // Resized on every frame of the animation, the compositor showed the panel jumping.
-  property real roomHeight: panelHeight
-  onPanelHeightChanged: {
-    if (panelHeight >= roomHeight) { shrunk.stop(); roomHeight = panelHeight }
-    else shrunk.restart()
-  }
-  Timer { id: shrunk; interval: Style.duration(320) + 60; onTriggered: root.roomHeight = root.panelHeight }
 
   property real flow: open ? 1 : 0
   Behavior on flow {
@@ -54,7 +46,10 @@ PanelWindow {
   visible: open || flow > 0
   color: "transparent"
   anchors { top: true; left: true; right: true }
-  implicitHeight: Math.ceil(shape.rest.y + Math.max(roomHeight, shownHeight) + Style.space(6))
+  // As tall as the screen, and never resized while it is up: a resized layer surface showed a frame of the old size (a flicker),
+  // and resizing it with the animation made the panel jump. It is see-through, the mask keeps clicks to the panel, and the blur
+  // rule ignores see-through parts.
+  implicitHeight: screen ? screen.height : Math.ceil(shape.rest.y + Math.max(panelHeight, shownHeight) + Style.space(6))
   exclusionMode: ExclusionMode.Ignore
   WlrLayershell.layer: WlrLayer.Top
   // Exclusive for a moment, because only that brings the keyboard here without a click; then on demand, as Omarchy's own panels do.
