@@ -165,6 +165,56 @@ Item {
       }
     }
 
+    // any other Ollama model, by name: bin/asst-settings checks the name, downloads it and uses it only if it can hear and use tools
+    Row {
+      visible: card.at("model")
+      spacing: Style.space(6)
+      TextField {
+        id: otherModel
+        width: column.width - getOther.width - Style.space(6)
+        placeholderText: card.words("otherModel")
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+        onAccepted: if (text.trim()) card.run(["pull", text.trim()])
+      }
+      Button { id: getOther; text: card.words("getModel"); bordered: true; enabled: !card.busy && otherModel.text.trim().length > 0; onClicked: card.run(["pull", otherModel.text.trim()]) }
+    }
+
+    // ---- who words answers that need no tool (asst/brain.py)
+    Heading { visible: card.at("model"); text: card.words("brain") }
+    ButtonGroup {
+      visible: card.at("model")
+      enabled: !card.busy
+      options: card.info ? card.info.brains.map(b => ({ value: b.value, label: b.label, tooltip: b.found ? "" : card.words("brainMissing") })) : []
+      value: card.info ? card.info.brain : ""
+      onChanged: v => card.run(["set", "brain", v])
+    }
+    ButtonGroup {
+      visible: card.at("model") && card.info.brain === "claude"
+      enabled: !card.busy
+      options: card.info ? card.info.brainModels.map(m => ({ value: m, label: m.charAt(0).toUpperCase() + m.slice(1) })) : []
+      value: card.info ? card.info.brainModel : ""
+      onChanged: v => card.run(["set", "brain-model", v])
+    }
+    Item {
+      visible: card.at("model") && card.info.brain !== "local"
+      width: column.width
+      height: screenFlag.implicitHeight
+      Line { anchors.left: parent.left; anchors.right: screenFlag.left; anchors.verticalCenter: parent.verticalCenter; text: card.words("screenCloud") }
+      ToggleSwitch {
+        id: screenFlag
+        anchors.right: parent.right
+        checked: !!card.info && card.info.screenCloud
+        busy: card.busy
+        onToggled: card.run(["set", "screen-cloud", checked ? "off" : "on"])
+      }
+    }
+    Line {
+      visible: card.at("model")
+      width: column.width; wrapMode: Text.Wrap; elide: Text.ElideNone; opacity: 0.7
+      text: card.info && card.info.brain !== "local" ? card.words("brainNote") : card.words("brainLocalNote")
+    }
+
     // ---- the voice: everything here is tried with Hear it and saved together with Use
 
     Heading { visible: card.at("voice"); text: card.words("voice") }

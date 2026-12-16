@@ -2,6 +2,7 @@
    show                      everything the panel needs, as JSON
    set model|voice|pitch|speed|language|research|news VALUE
    set feature FEATURE on|off   switch one thing the assistant can do (asst/features.py)
+   set brain local|claude|codex | set brain-model haiku|sonnet|opus | set screen-cloud on|off   cloud answers (asst/brain.py)
    set telugu on|off   answer in Telugu when spoken to in Telugu
    set speak-up on|off | set per-hour N   when it may speak on its own (asst/attention.py; no restart)
    use-voice VOICE PITCH [SPEED [BLEND MIX [LANGUAGE]]]   save the voice, its tuning and the language together (one restart); BLEND - is none
@@ -12,7 +13,7 @@ import json, os, re, shutil, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from asst import features, models, settings, speech, telugu  # noqa: E402
+from asst import brain, features, models, settings, speech, telugu  # noqa: E402
 
 STATE = settings.STATE
 NEWS = os.path.join(STATE, "agent-news.json")   # the same file the assistant switches when you say "stop telling me about my agents"
@@ -110,6 +111,8 @@ def show():
          agents=[{"value": k, "label": v, "found": k in ("local", "off") or bool(shutil.which(k))} for k, v in AGENTS.items()],
          news=news_on(), calendar=os.path.exists(os.path.join(STATE, "calendar-links.json")),
          gmail=os.path.exists(os.path.join(STATE, "gmail-keys.json")),
+         brain=cfg["brain"], brainModel=cfg["brain_model"], screenCloud=cfg["screen_cloud"], brainModels=list(brain.CLAUDE_MODELS),
+         brains=[{"value": k, "label": v, "found": brain.available(k)} for k, v in brain.ENGINES.items()],
          speakUp=cfg["speak_up"], perHour=cfg["per_hour"], telugu=cfg["telugu"], teluguVoice=telugu.installed(),
          features=[{"id": f, "group": g, "label": label, "on": features.on(f, cfg["features"])} for f, g, label, _ in features.FEATURES])
 
@@ -187,6 +190,22 @@ def main(argv):
                 json.dump({"on": value == "on"}, f)
             os.replace(NEWS + ".tmp", NEWS)
             return emit(ok=True, say="Agent news is on." if value == "on" else "Agent news is off.")
+    if cmd == "set" and len(args) == 2 and args[0] == "brain":
+        if args[1] not in brain.ENGINES:
+            return emit(ok=False, say="That isn't one of the choices.")
+        if not brain.available(args[1]):
+            return emit(ok=False, say=f"{brain.ENGINES[args[1]]} isn't installed.")
+        write(brain=args[1]); restart()
+        return emit(ok=True, say="Answers come from the local model." if args[1] == "local" else
+                    f"Answers that need no tool now come from {brain.ENGINES[args[1]]}, through your subscription. Actions stay on this computer.")
+    if cmd == "set" and len(args) == 2 and args[0] == "brain-model":
+        if args[1] not in brain.CLAUDE_MODELS:
+            return emit(ok=False, say="That isn't one of the choices.")
+        write(brain_model=args[1]); restart(); return emit(ok=True, say=f"Claude model: {args[1].capitalize()}.")
+    if cmd == "set" and len(args) == 2 and args[0] == "screen-cloud" and args[1] in ("on", "off"):
+        write(screen_cloud=args[1] == "on"); restart()
+        return emit(ok=True, say="Personal details are taken out before anything goes to the cloud." if args[1] == "on" else
+                    "Questions go to the cloud as they are. Passwords, keys and card numbers are still taken out.")
     if cmd == "set" and len(args) == 2 and args[0] == "telugu" and args[1] in ("on", "off"):
         write(telugu=args[1] == "on"); restart()
         return emit(ok=True, say="It answers in Telugu when you speak Telugu." if args[1] == "on" else "It answers in English, also when you speak Telugu.")

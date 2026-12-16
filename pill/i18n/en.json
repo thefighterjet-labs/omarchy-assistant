@@ -69,5 +69,12 @@
   "perHour": "News per hour",
   "tabSpeaking": "Speaking up",
   "telugu": "Answer in Telugu when I speak Telugu",
-  "teluguVoiceMissing": "The Telugu voice isn't added, so Kokoro reads Telugu, badly. To add it (free, for personal use, about 1 GB downloaded once), run bin/add-telugu-voice in the assistant's folder."
+  "teluguVoiceMissing": "The Telugu voice isn't added, so Kokoro reads Telugu, badly. To add it (free, for personal use, about 1 GB downloaded once), run bin/add-telugu-voice in the assistant's folder.",
+  "otherModel": "Any other Ollama model, by name",
+  "getModel": "Download and use",
+  "brain": "Who answers questions that need no action",
+  "brainMissing": "Not installed",
+  "screenCloud": "Take personal details out before sending",
+  "brainNote": "Only questions that need no action go to the cloud, through your own subscription; hearing and every action stay on this computer. Passwords, keys and card numbers are always taken out. If the cloud fails or your plan is nearly used up, the local model answers.",
+  "brainLocalNote": "Everything stays on this computer."
 }

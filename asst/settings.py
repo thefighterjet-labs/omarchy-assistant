@@ -2,7 +2,7 @@
 The settings panel writes this file; the assistant reads it when it starts."""
 import json, os
 
-PATH = os.path.expanduser("~/.config/omarchy-assistant/settings.json")
+PATH = os.environ.get("ASST_SETTINGS") or os.path.expanduser("~/.config/omarchy-assistant/settings.json")  # ASST_SETTINGS: test runs
 # Conversations, connections and keys. bin/demo points this at a folder of made-up data.
 STATE = os.environ.get("ASST_STATE_DIR") or os.path.expanduser("~/.local/state/omarchy-assistant")
 DEFAULTS = {
@@ -15,12 +15,15 @@ DEFAULTS = {
     "blend_mix": 0.0,                  # how much of it: 0 to 0.9
     "telugu": True,                    # answer in Telugu when the user speaks it; spoken by the Telugu voice once bin/add-telugu-voice added it
     "language": "en-us",               # the language replies are in and read in; speech.LANGUAGES
+    "brain": "local",                  # who words answers that need no tool: local, or claude/codex through the user's subscription (asst/brain.py)
+    "brain_model": "haiku",            # which Claude model, when brain is claude
+    "screen_cloud": True,              # the local model takes personal details out before anything goes to the cloud
     "research": "claude",              # claude, codex, local or off: who does web research in the background
     "speak_up": True,                  # may it speak on its own (reminders, finished research, agent news)? asst/attention.py
     "per_hour": 3,                     # agent news said aloud per hour at most; the rest wait for the summary
     "features": {},                    # {feature: false} switches one off; see asst/features.py. Missing means on
 }
-CHOICES = {"research": ("claude", "codex", "local", "off"), "language": ("en-us", "en-gb", "es", "fr-fr", "hi", "it", "pt-br", "cmn")}
+CHOICES = {"brain": ("local", "claude", "codex"), "brain_model": ("haiku", "sonnet", "opus"), "research": ("claude", "codex", "local", "off"), "language": ("en-us", "en-gb", "es", "fr-fr", "hi", "it", "pt-br", "cmn")}
 
 
 def load():
@@ -37,6 +40,7 @@ def load():
         out[k] = DEFAULTS[k] if v is None else v
     out["speak_up"] = mine.get("speak_up", True) is not False
     out["telugu"] = mine.get("telugu", True) is not False
+    out["screen_cloud"] = mine.get("screen_cloud", True) is not False
     n = mine.get("per_hour")
     out["per_hour"] = n if isinstance(n, int) and not isinstance(n, bool) and 0 <= n <= 20 else DEFAULTS["per_hour"]
     for k, ok in CHOICES.items():
